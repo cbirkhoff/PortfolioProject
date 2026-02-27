@@ -1,10 +1,13 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Title</title>
-</head>
-<body>
+{% extends "base.html" %}
 
-</body>
-</html>
+{% block title %}Home - My Portfolio{% endblock %}
+
+{% block content %}
+    <h1>Welcome to My Portfolio</h1>
+    <p>Here are some of my recent projects.</p>
+    
+    <div class="project-grid">
+        <h3>Featured Project: Flask Portfolio</h3>
+        <p>This site itself is built using Python and Flask.</p>
+    </div>
+{% endblock %}
