@@ -4,11 +4,335 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}My Portfolio{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+
     <style>
-        body { font-family: sans-serif; margin: 0; padding: 0; line-height: 1.6; }
-        nav { background: #333; color: #fff; padding: 1rem; text-align: center; }
-        nav a { color: #fff; margin: 0 15px; text-decoration: none; }
-        .container { width: 80%; margin: auto; overflow: hidden; padding: 20px; }
+
+        /*animated gradient background*/
+        @keyframes gradientShift{
+            0%{background-position: 0% 50%;}
+            50%{background-position: 100% 50%;}
+            100%{background-position: 0% 50%;}
+        }
+
+        @keyframes holoShift {
+            0% {background-position: 0% 50%;}
+            100% {background-position: 200% 50%;}
+        }
+
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            margin: 0;
+            padding: 0;
+            line-height: 1.6;
+            color: #fff;
+            min-height: 100vh;
+            /*gradient that slowly animates*/
+             background: linear-gradient(-45deg, #0a1f0a, #0d3b2e, #1a3a2a, #0f2b1f, #132e1e);
+             background-size: 400% 400%;
+             animation: gradientShift 15s ease infinite;
+        }
+
+        nav {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            color: #fff;
+            padding: 1rem;
+            text-align: center;
+        }
+
+        nav a {
+            color: rgba(255, 255, 255, 0.8);
+            margin: 0 15px;
+            text-decoration: none;
+            font-weight: 500;
+            transition: color 0.3s ease;
+        }
+
+        nav a:hover {
+            color: #80ffaa;
+        }
+
+        .container { width: 80%; margin: auto; padding: 20px; }
+
+        h1 {
+            font-weight: 700;
+            font-size: 2.5rem;
+        }
+
+        .interactive-element {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .interactive-element:hover {
+            transform: scale(1.05) translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        .project-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 25px;
+            perspective: 1000px;
+        }
+
+        /*glassmorphism holo card*/
+        .holographic-card {
+            position: relative;
+            overflow: hidden;
+            border-radius: 16px;
+            background: rgba(100, 255, 150, 0.05);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(100, 255, 150, 0.15);
+            padding: 30px;
+            min-height: 200px;
+            transition: box-shadow 0.3s ease;
+            transform-style: preserve-3d;
+            cursor: pointer;
+            --mx: 50%;
+            --my: 50%;
+        }
+
+        .holographic-card h3 {
+            margin-top: 0;
+            font-weight: 700;
+        }
+
+        .holographic-card p {
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .holographic-card:hover {
+            box-shadow: 0 15px 40px rgba(0, 50, 30, 0.5);
+            border-color: rgba(100, 255, 150, 0.3);
+        }
+
+        .holographic-card:hover h3 {
+            background: linear-gradient(90deg, #80ffaa, #1e90ff, #8a2be2, #ff69b4, #ffdf00, #80ffaa);
+            transition: all 0.3s ease;
+        }
+        /*Glare overlay*/
+        .holographic-card::before {
+            content: "";
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            border-radius: inherit;
+            background: radial-gradient(
+                circle at var(--mx) var(--my),
+                rgba(100, 255, 150, 0.15) 0%,
+                rgba(100, 255, 150, 0) 60%
+            );
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+
+        .holographic-card:hover::before {
+            opacity: 1;
+        }
+
+        .holographic-card:hover h3 {
+            background: linear-gradient(90deg, #80ffaa, #1e90ff, #8a2be2, #ff69b4, #ffdf00, #80ffaa);
+            background-size: 200% 100%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: holoShift 3s linear infinite;
+            transition: all 0.3s ease;
+        }
+
+        .text-tag {
+            display: inline-block;
+            background: rgba(100, 255, 150, 0.1);
+            border: 1px solid rgba(100, 255, 150, 0.2);
+            border-radius: 20px;
+            padding: 4px 12px;
+            margin: 4px 4px 4px 0;
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .tech-tag {
+            display: inline-block;
+            font-size: 0.75rem;
+            font-weight: 500;
+            letter-spacing: 0.03em;
+            padding: 4px 14px;
+            margin: 4px 4px 4px 0;
+            border-radius: 999px;
+            color: #fff;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            transition: background 0.3s ease, border-color 0.3s ease;
+        }
+
+        /* Distinct colors per-tech via nth-child */
+        .tech-tag:nth-child(7n+1) { background: rgba(128, 255, 170, 0.15); border-color: rgba(128, 255, 170, 0.3); color: #80ffaa; }
+        .tech-tag:nth-child(7n+2) { background: rgba(30, 144, 255, 0.15); border-color: rgba(30, 144, 255, 0.3); color: #6eb8ff; }
+        .tech-tag:nth-child(7n+3) { background: rgba(138, 43, 226, 0.15); border-color: rgba(138, 43, 226, 0.3); color: #b987f5; }
+        .tech-tag:nth-child(7n+4) { background: rgba(255, 105, 180, 0.15); border-color: rgba(255, 105, 180, 0.3); color: #ff8cc4; }
+        .tech-tag:nth-child(7n+5) { background: rgba(255, 223, 0, 0.15); border-color: rgba(255, 223, 0, 0.3); color: #ffe066; }
+        .tech-tag:nth-child(7n+6) { background: rgba(255, 140, 50, 0.15); border-color: rgba(255, 140, 50, 0.3); color: #ffb070; }
+        .tech-tag:nth-child(7n+7) { background: rgba(0, 210, 210, 0.15); border-color: rgba(0, 210, 210, 0.3); color: #66eeee; }
+
+        .card-link {
+            display: inline-block;
+            margin-top:15px;
+            color: #80ffaa;
+            font-weight: 500;
+            text-decoration: none;
+            transition: all 0.3s ease;
+        }
+
+        .card-link:hover {
+            letter-spacing: 1px;
+        }
+
+        .gallery-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 16px;
+            margin-top: 16px;
+        }
+
+        .gallery-item {
+            position: relative;
+            overflow: hidden;
+            border-radius: 12px;
+            border: 1px solid rgba(100, 255, 150, 0.15);
+            cursor: pointer;
+            transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+        }
+
+        .gallery-item:hover {
+            transform: scale(1.03);
+            box-shadow: 0 8px 30px rgba(0, 50, 30, 0.4);
+            border-color: rgba(100, 255, 150, 0.35);
+        }
+
+        .gallery-item img {
+            width: 100%;
+            display:block;
+            transition: transform 0.4s ease;
+        }
+
+        .gallery-item:hover img {
+            transform: scale(1.05);
+        }
+
+        .gallery-caption {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 10px 14px;
+            background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
+            font-size: 0.85rem;
+            color: rgba(255, 255, 255, 0.8);
+            opacity: 0;
+            transform: translateY(4px);
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+
+        .gallery-item:hover .gallery-caption {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .lightbox-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: zoom-out;
+            opacity: 0;
+            visibility: hidden;;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+
+        .lightbox-overlay.active{
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .lightbox-overlay img {
+            max-width: 90vw;
+            max-height: 85vh;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+            transform: scale(0.92);
+            transition: transform 0.3s ease;
+            cursor: default;
+        }
+
+        .lightbox-overlay.active img {
+            transform: scale(1);
+        }
+
+        .lightbox-caption {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 0.9rem;
+            text-align: center;
+            max-width: 600px;
+        }
+
+        .lightbox-close {
+            position: fixed;
+            top: 20px;
+            right: 28px;
+            font-size: 2rem;
+            color: rgba(255, 255, 255, 0.6);
+            cursor: pointer;
+            transition: color 0.2s ease;
+            z-index: 1001;
+            background: none;
+            border: none;
+            font-family: inherit;
+        }
+
+        .lightbox-close:hover {
+            color: #80ffaa;
+        }
+
+        .lightbox-nav {
+            position: fixed;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 2.5rem;
+            color: rgba(255, 255, 255, 0.5);
+            cursor: pointer;
+            transition: color 0.2s ease;
+            z-index: 1001;
+            background: none;
+            border: none;
+            padding: 10px;
+            font-family: inherit;
+        }
+
+        .lightbox-nav:hover {
+            color: #80ffaa;
+        }
+
+        .lightbox-prev {
+            left: 20px;
+        }
+
+        .lightbox-next {
+            right: 20px;
+        }
+
+
     </style>
 </head>
 <body>
@@ -22,5 +346,114 @@
         {% block content %}
         {% endblock %}
     </div>
+
+    <script>
+        document.querySelectorAll('.holographic-card').forEach(card => {
+            card.addEventListener('mousemove', (e) => {
+                const rect = card.getBoundingClientRect()
+                const x = e.clientX - rect.left
+                const y = e.clientY - rect.top
+
+                //3d tilt effect
+                const centerX = rect.width / 2;
+                const centerY = rect.height / 2;
+
+                const rotateX = ((y - centerY) / 30) * -1;
+                const rotateY = (x - centerX) / 30;
+
+                card.style.transform = `scale(1.05) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+            });
+
+            card.addEventListener('mouseleave', () => {
+                card.style.transition = 'transform 0.5s ease, box-shadow 0.3s ease';
+                card.style.transform = `scale(1) rotateX(0deg) rotateY(0deg)`;
+
+                setTimeout(() => {
+                    card.style.transition = 'box-shadow 0.3s ease';
+                }, 500);
+            });
+
+            card.addEventListener('click', () => {
+                const link = card.querySelector('.card-link');
+                if (link) window.location.href = link.href;
+            });
+        });
+
+        let lightAngle = 0;
+        function updateAmbientLight() {
+            lightAngle += 0.008;
+            const lx = 50 + 40 * Math.cos(lightAngle);
+            const ly = 50 + 30 * Math.sin(lightAngle * 0.7);
+
+            document.querySelectorAll('.holographic-card').forEach(card => {
+                const rect = card.getBoundingClientRect();
+                const vpX = (lx / 100) * window.innerWidth;
+                const vpY = (ly / 100) * window.innerHeight;
+                const localX = vpX - rect.left;
+                const localY = vpY - rect.top;
+                card.style.setProperty('--mx', `${localX}px`);
+                card.style.setProperty('--my', `${localY}px`);
+            });
+            requestAnimationFrame(updateAmbientLight);
+        }
+        updateAmbientLight();
+
+        /*lightbox gallery*/
+        const overlay = document.getElementById('lightbox-overlay');
+        const lbImg = document.getElementById('lightbox-img');
+        const lbCaption = document.getElementById('lightbox-caption');
+        let galleryImages = [];
+        let currentIndex = 0;
+
+        function openLightbox(index) {
+            galleryImages = [...document.querySelectorAll('.gallery-item')];
+            currentIndex = index;
+            showImage();
+            overlay.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeLightbox() {
+            overlay.classList.remove('active');
+            document.body.style.overflow = '';
+        }
+
+        function showImage() {
+            const item = galleryImages[currentIndex];
+            const img = item.querySelector('img');
+            const caption = item.querySelector('.gallery-caption');
+            lbImg.src = img.src;
+            lbImg.alt = img.alt;
+            lbCaption.textContent = caption ? caption.textContent : '';
+        }
+
+        function navigate(dir) {
+            currentIndex = (currentIndex + dir + galleryImages.length) % galleryImages.length;
+            showImage();
+        }
+
+        if (overlay) {
+            overlay.addEventListener('click', (e) => {
+                if (e.target == overlay) closeLightbox();
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (!overlay.classList.contains('active')) return;
+                if (e.key === 'Escape') closeLightbox();
+                if (e.key === 'ArrowRight') navigate(1);
+                if (e.key === 'ArrowLeft') navigate(-1);
+            });
+        }
+
+    </script>
+
+    <div id="lightbox-overlay" class="lightbox-overlay">
+        <button class="lightbox-close" onclick="closeLightbox()">&times;</button>
+        <button class="lightbox-nav lightbox-prev" onclick="navigate(-1)">&#8249;</button>
+        <img id="lightbox-img" src="" alt="">
+        <button class="lightbox-nav lightbox-next" onclick="navigate(1)">&#8250;</button>
+        <div id="lightbox-caption" class="lightbox-caption"></div>
+    </div>
+
 </body>
 </html>

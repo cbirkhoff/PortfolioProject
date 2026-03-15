@@ -3,11 +3,42 @@
 {% block title %}Home - My Portfolio{% endblock %}
 
 {% block content %}
-    <h1>Welcome to My Portfolio</h1>
+    <h1>Portfolio</h1>
     <p>Here are some of my recent projects.</p>
     
     <div class="project-grid">
-        <h3>Featured Project: Flask Portfolio</h3>
-        <p>This site itself is built using Python and Flask.</p>
+        <div class="holographic-card">
+            <h3>Flask Portfolio</h3>
+            <p>A personal portfolio site built from scratch with Python and Flask, featuring interactive holographic cards.</p>
+            <div>
+                <span class="tech-tag">Python</span>
+                <span class="tech-tag">Flask</span>
+                <span class="tech-tag">CSS</span>
+            </div>
+            <a href="/project/flask-portfolio" class="card-link">View Project</a>
+        </div>
+
+        <div class="holographic-card">
+            <h3>DBLP Dataset Analysis</h3>
+            <p>Mapped the evolution of CS research across 3M+ papers and 25M+ citations using Graph Theory and Deep Learning</p>
+            <div>
+                <span class="tech-tag">PyTorch Geometric</span>
+                <span class="tech-tag">NetworkX</span>
+                <span class="tech-tag">NLP</span>
+            </div>
+            <a href="/project/dblp-analysis" class="card-link">View Project</a>
+        </div>
+
+    <div class="holographic-card">
+            <h3>Maze Game (OpenGL)</h3>
+            <p>A procedurally generated 3D maze with first-person navigation, real-time lighting, and BFS pathfinding hints.</p>
+            <div>
+                <span class="tech-tag">PyOpenGL</span>
+                <span class="tech-tag">Pygame</span>
+                <span class="tech-tag">Algorithms</span>
+            </div>
+            <a href="/project/maze-game" class="card-link">View Project</a>
+        </div>
+
     </div>
 {% endblock %}
