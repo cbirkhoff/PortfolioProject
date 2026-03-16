@@ -48,7 +48,7 @@ PROJECTS = {
 
 @app.route('/')
 def home():
-    return render_template('index.html')
+    return render_template('index.html', projects=PROJECTS)
 
 @app.route('/project/<slug>')
 def project_detail(slug):

@@ -23,13 +23,13 @@
 
     {% if project.images %}
     <h2>Gallery</h2>
-    <div class="gallery-grid">
-        {% for img in project.images %}
-            <div class="gallery-item" onclick="openLightbox({{ loop.index0 }})">
-                <img src="{{ img.src }}" alt="{{ img.alt }}" loading="lazy">
-                <div class="gallery-caption">{{ img.alt }}</div>
-            </div>
-        {% endfor %}
-    </div>
+        <div class="gallery-grid">
+            {% for img in project.images %}
+                <div class="gallery-item">
+                    <img src="{{ img.src }}" alt="{{ img.alt }}" loading="lazy">
+                    <div class="gallery-caption">{{ img.alt }}</div>
+                </div>
+            {% endfor %}
+        </div>
     {% endif %}
 {% endblock %}
