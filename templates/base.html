@@ -3,6 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="{% block meta_description %}A portfolio showcasing various projects in Python, data science, computer graphics, and creative coding.{% endblock %}">
+
+    <meta property="og:title" content="{% block og_title %}My Portfolio{% endblock %}">
+    <meta property="og:description" content="{% block og_description %}Projects in Python, data science, computer graphics, and creative coding.{% endblock %}">
+    <meta property="og:type" content="website">
+
     <title>{% block title %}My Portfolio{% endblock %}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,29 +18,46 @@
 </head>
 
 <body>
-    <nav>
-        <a href="/">Home</a>
-        <a href="/projects">Projects</a>
-        <a href="/about">About Me</a>
-    </nav>
-
-    <div class="container">
+    <div class="container page-enter">
         {% block content %}
         {% endblock %}
     </div>
 
-    <div id="lightbox-overlay" class="lightbox-overlay">
-        <button class="lightbox-close" id="lightbox-close-btn">&times;</button>
-        <button class="lightbox-nav lightbox-prev" id="lightbox-prev-btn">&#8249;</button>
-        <img id="lightbox-img" src="" alt="">
-        <button class="lightbox-nav lightbox-next" id="lightbox-next-btn">&#8250;</button>
-        <div id="lightbox-caption" class="lightbox-caption"></div>
-    </div>
+    <footer class="site-footer">
+        <div class="footer-content">
+            <div class="footer-links">
+                <a href="https://github.com/cbirkhoff" target="_blank" rel="noopener noreferrer">GitHub</a>
+                <span class="footer-dot">·</span>
+                <a href="mailto:cpotabirkhoff@gmail.com">Email</a>
+            </div>
+            <p class="footer-copy">Built with Flask, HTML, and CSS</p>
+        </div>
+    </footer>
+
+    {% block lightbox %}{% endblock %}
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
 
-        document.querySelectorAll('.holographic-card').forEach(card => {
+        const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+
+        document.querySelectorAll('.holographic-card').forEach((card, index) => {
+
+            card.style.setProperty('--i', index);
+            card.classList.add('card-entering');
+            card.addEventListener('animationend', (e) => {
+                if (e.animationName === 'cardEntrance') {
+                    card.classList.remove('card-entering');
+                }
+            }, { once: true });
+            if (isTouchDevice) {
+                card.addEventListener('click', () => {
+                    const link = card.querySelector('.card-link');
+                    if (link) window.location.href = link.href;
+                });
+                return;
+            }
+
             // Smoothing state for this card
                 let currentPx = 0.5;
                 let currentPy = 0.5;
@@ -43,7 +66,7 @@
                 let isHovering = false;
                 let rafId = null;
 
-                // Lerp factor: lower = smoother/slower (0.08 - 0.15 is a good range)
+                // Lerp factor: lower = smoother/slower
                 const LERP = 0.15;
 
                 function lerp(current, target, factor) {
@@ -86,11 +109,15 @@
                 });
 
                 card.addEventListener('mouseenter', () => {
+                    card.style.animation = 'borderPulse 4s ease-in-out infinite';
                     isHovering = true;
                     smoothUpdate();
                 });
 
-                card.addEventListener('mouseleave', () => {
+                card.addEventListener('mouseleave', (e) => {
+                    // If the related target is still inside the card, ignore the event
+                    if (card.contains(e.relatedTarget)) return;
+
                     isHovering = false;
                     if (rafId) cancelAnimationFrame(rafId);
 
@@ -157,11 +184,15 @@
             item.addEventListener('click', () => openLightbox(index));
         });
 
-        document.getElementById('lightbox-close-btn').addEventListener('click', closeLightbox);
-        document.getElementById('lightbox-prev-btn').addEventListener('click', () => navigate(-1));
-        document.getElementById('lightbox-next-btn').addEventListener('click', () => navigate(1));
-
         if (overlay) {
+            document.getElementById('lightbox-close-btn').addEventListener('click', closeLightbox);
+            document.getElementById('lightbox-prev-btn').addEventListener('click', () => navigate(-1));
+            document.getElementById('lightbox-next-btn').addEventListener('click', () => navigate(1));
+
+            overlay.addEventListener('click', (e) => {
+                if (e.target === overlay) closeLightbox();
+            });
+
             overlay.addEventListener('click', (e) => {
                 if (e.target === overlay) closeLightbox();
             });
@@ -174,9 +205,27 @@
             });
         }
 
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const target = btn.dataset.tab;
+
+                // Update button styles
+                document.querySelectorAll('.tab-btn').forEach(b => {
+                    b.classList.remove('btn-primary', 'active');
+                    b.classList.add('btn-ghost');
+                });
+                btn.classList.remove('btn-ghost');
+                btn.classList.add('btn-primary', 'active');
+
+                // Show/hide tab panels
+                document.getElementById('tab-projects').classList.toggle('tab-hidden', target !== 'projects');
+                document.getElementById('tab-about').classList.toggle('tab-hidden', target !== 'about');
+            });
         });
+
+        });
+
+
     </script>
-
-
     </body>
 </html>

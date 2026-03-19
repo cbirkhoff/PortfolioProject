@@ -17,7 +17,7 @@
         background-position: 0% 50%;
     }
     100% {
-        background-position: 200% 50%;
+        background-position: 300% 50%;
     }
 }
 
@@ -45,6 +45,28 @@
     }
 }
 
+@keyframes pageEnter {
+    from {
+        opacity: 0;
+        transform: translateY(16px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes cardEntrance {
+    from {
+        opacity: 0;
+        transform: translateY(30px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
 body {
     font-family: 'Space Grotesk', sans-serif;
     margin: 0;
@@ -57,6 +79,7 @@ body {
     background-size: 400% 400%;
     animation: gradientShift 15s ease infinite;
     position: relative;
+    scroll-behavior: smooth;
 }
 
 body::before {
@@ -91,28 +114,8 @@ body::after {
     animation: ambientDrift 20s ease-in-out infinite alternate;
 }
 
-nav {
-    background: rgba(255, 255, 255, 0.05);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    color: #fff;
-    padding: 1rem;
-    text-align: center;
-    position: relative;
-    z-index: 1;
-}
-
-nav a {
-    color: rgba(255, 255, 255, 0.8);
-    margin: 0 15px;
-    text-decoration: none;
-    font-weight: 500;
-    transition: color 0.3s ease;
-}
-
-nav a:hover {
-    color: #80ffaa;
+.page-enter {
+    animation: pageEnter 0.5s ease both;
 }
 
 .container {
@@ -128,13 +131,108 @@ h1 {
     font-size: 2.5rem;
 }
 
-.interactive-element {
-    transition: transform 0.3s ease, box-shadow 0.3s ease;
+h2 {
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.9);
 }
 
-.interactive-element:hover {
-    transform: scale(1.05) translateY(-5px);
-    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+.section-heading {
+    font-size: 1.5rem;
+    margin-bottom: 20px;
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 24px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    border: 1px solid transparent;
+    position: relative;
+    z-index: 2;
+}
+
+.btn-primary {
+    background: rgba(128, 255, 170, 0.15);
+    border-color: rgba(128, 255, 170, 0.4);
+    color: #80ffaa;
+}
+
+.btn-primary:hover {
+    background: rgba(128, 255, 170, 0.25);
+    box-shadow: 0 0 20px rgba(128, 255, 170, 0.15);
+    transform: translateY(-2px);
+}
+
+.btn-ghost {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.15);
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.btn-ghost:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.3);
+    transform: translateY(-2px);
+}
+
+.btn.active {
+    cursor: default;
+}
+
+.btn.active:hover {
+    transform: none;
+}
+
+.tab-hidden {
+    display: none;
+}
+
+.hero {
+    text-align: center;
+    padding: 60px 0 40px;
+}
+
+.hero-title {
+    font-size: 3.5rem;
+    font-weight: 700;
+    margin-bottom: 8px;
+    background: linear-gradient(
+        90deg,
+        #80ffaa,
+        #5de0c0,
+        #6ec4ff,
+        #a78bfa,
+        #5de0c0,
+        #80ffaa
+    );
+    background-size: 300% 100%;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: holoShift 6s linear infinite;
+}
+
+.hero-tagline {
+    font-size: 1.2rem;
+    color: rgba(255, 255, 255, 0.6);
+    margin-bottom: 32px;
+    max-width: 600px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.hero-cta {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    flex-wrap: wrap;
 }
 
 .project-grid {
@@ -155,7 +253,6 @@ h1 {
     padding: 30px;
     min-height: 200px;
     transition: transform 0.5s ease, box-shadow 0.3s ease, border-color 0.3s ease;
-    transform-style: preserve-3d;
     cursor: pointer;
     --mx: 50%;
     --my: 50%;
@@ -164,6 +261,13 @@ h1 {
     --px: 0.5;
     --py: 0.5;
     animation: borderPulse 4s ease-in-out infinite;
+    will-change: transform;
+    transform-origin: center center;
+}
+
+.holographic-card.card-entering {
+    animation: borderPulse 4s ease-in-out infinite, cardEntrance 0.6s ease both;
+    animation-delay: 0s, calc(var(--i, 0) * 0.12s);
 }
 
 .holographic-card h3 {
@@ -188,7 +292,7 @@ h1 {
 .holographic-card:hover {
     box-shadow: 0 15px 40px rgba(0, 50, 30, 0.5), 0 0 60px -10px rgba(100, 255, 150, 0.15);
     border-color: rgba(100, 255, 150, 0.35);
-    animation: none;
+    animation: borderPulse 4s ease-in-out infinite;
 }
 
 /*layer 1: Iridescent rainbow sheet*/
@@ -198,7 +302,6 @@ h1 {
     inset: 0;
     border-radius: inherit;
     /*position driven by JS via --px/--py */
-    background-size: 200% 200%;
     background: linear-gradient(
             135deg,
             rgba(128, 255, 170, 0.06) 0%,
@@ -261,14 +364,26 @@ h1 {
     transition: filter 0.3s ease;
 }
 
-.text-tag {
-    display: inline-block;
-    background: rgba(100, 255, 150, 0.1);
-    border: 1px solid rgba(100, 255, 150, 0.2);
-    border-radius: 20px;
-    padding: 4px 12px;
-    margin: 4px 4px 4px 0;
-    color: rgba(255, 255, 255, 0.8);
+.card-actions {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 15px;
+    flex-wrap: wrap;
+    position: relative;
+    z-index: 2;
+}
+
+/* ── GitHub icon in links ── */
+.icon-github {
+    vertical-align: -2px;
+    margin-right: 4px;
+}
+
+.github-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
 }
 
 .tech-tag {
@@ -282,52 +397,79 @@ h1 {
     color: #fff;
     background: rgba(255, 255, 255, 0.08);
     border: 1px solid rgba(255, 255, 255, 0.12);
-    transition: background 0.3s ease, border-color 0.3s ease;
+    transition: background 0.4s ease, border-color 0.4s ease, color 0.4s ease,
+                box-shadow 0.4s ease, filter 0.4s ease;
     position: relative;
     z-index: 2;
+    overflow: hidden;
 }
 
-/* Distinct colors per-tech via nth-child */
-.tech-tag:nth-child(7n+1) {
+.tech-tag::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(
+        90deg,
+        rgba(128, 255, 170, 0.25),
+        rgba(30, 144, 255, 0.25),
+        rgba(167, 139, 250, 0.25),
+        rgba(0, 210, 210, 0.25),
+        rgba(128, 255, 170, 0.25)
+    );
+    background-size: 500% 100%;
+    background-position: calc(var(--px, 0.5) * 100%) 0%;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+    pointer-events: none;
+    mix-blend-mode: overlay;
+}
+
+.tech-tag[data-tech="lang"] {
     background: rgba(128, 255, 170, 0.15);
     border-color: rgba(128, 255, 170, 0.3);
     color: #80ffaa;
 }
 
-.tech-tag:nth-child(7n+2) {
+.tech-tag[data-tech="framework"] {
     background: rgba(30, 144, 255, 0.15);
     border-color: rgba(30, 144, 255, 0.3);
     color: #6eb8ff;
 }
 
-.tech-tag:nth-child(7n+3) {
+.tech-tag[data-tech="web"] {
     background: rgba(138, 43, 226, 0.15);
     border-color: rgba(138, 43, 226, 0.3);
     color: #b987f5;
 }
 
-.tech-tag:nth-child(7n+4) {
-    background: rgba(255, 105, 180, 0.15);
-    border-color: rgba(255, 105, 180, 0.3);
-    color: #ff8cc4;
+.tech-tag[data-tech="data"] {
+    background: rgba(0, 210, 210, 0.15);
+    border-color: rgba(0, 210, 210, 0.3);
+    color: #66eeee;
 }
 
-.tech-tag:nth-child(7n+5) {
+.tech-tag[data-tech="concept"] {
     background: rgba(255, 223, 0, 0.15);
     border-color: rgba(255, 223, 0, 0.3);
     color: #ffe066;
 }
 
-.tech-tag:nth-child(7n+6) {
+.tech-tag[data-tech="default"] {
     background: rgba(255, 140, 50, 0.15);
     border-color: rgba(255, 140, 50, 0.3);
     color: #ffb070;
 }
 
-.tech-tag:nth-child(7n+7) {
-    background: rgba(0, 210, 210, 0.15);
-    border-color: rgba(0, 210, 210, 0.3);
-    color: #66eeee;
+.holographic-card:hover .tech-tag {
+    border-color: rgba(255, 255, 255, 0.3);
+    box-shadow: 0 0 12px -3px rgba(100, 255, 150, 0.2);
+    color: #fff;
+    filter: brightness(1.15);
+}
+
+.holographic-card:hover .tech-tag::after {
+    opacity: 1;
 }
 
 .card-link {
@@ -343,6 +485,118 @@ h1 {
 
 .card-link:hover {
     letter-spacing: 1px;
+}
+
+.about-section {
+    max-width: 700px;
+    margin: 0 auto;
+    text-align: center;
+}
+
+.about-card {
+    background: rgba(100, 255, 150, 0.04);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(100, 255, 150, 0.12);
+    border-radius: 16px;
+    padding: 40px;
+    margin-top: 20px;
+    text-align: left;
+}
+
+.about-bio {
+    font-size: 1.1rem;
+    color: rgba(255, 255, 255, 0.75);
+    line-height: 1.8;
+    margin-bottom: 30px;
+}
+
+.about-skills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 30px;
+}
+
+.about-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.error-page {
+    text-align: center;
+    padding: 80px 0;
+}
+
+.error-code {
+    font-size: 8rem;
+    font-weight: 700;
+    margin: 0;
+    background: linear-gradient(
+        90deg,
+        #80ffaa,
+        #5de0c0,
+        #6ec4ff,
+        #a78bfa,
+        #5de0c0,
+        #80ffaa
+    );
+    background-size: 300% 100%;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: holoShift 6s linear infinite;
+    line-height: 1;
+}
+
+.error-message {
+    font-size: 1.3rem;
+    color: rgba(255, 255, 255, 0.6);
+    margin-bottom: 32px;
+}
+
+
+.site-footer {
+    position: relative;
+    z-index: 1;
+    margin-top: 80px;
+    padding: 30px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    text-align: center;
+}
+
+.footer-content {
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+.footer-links {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.footer-links a {
+    color: rgba(255, 255, 255, 0.5);
+    text-decoration: none;
+    font-size: 0.9rem;
+    transition: color 0.3s ease;
+}
+
+.footer-links a:hover {
+    color: #80ffaa;
+}
+
+.footer-dot {
+    color: rgba(255, 255, 255, 0.2);
+    font-size: 0.8rem;
+}
+
+.footer-copy {
+    color: rgba(255, 255, 255, 0.3);
+    font-size: 0.8rem;
+    margin: 0;
 }
 
 .gallery-grid {
@@ -485,4 +739,78 @@ h1 {
 
 .lightbox-next {
     right: 20px;
+}
+
+@media (max-width: 768px) {
+    .container {
+        width: 92%;
+        padding: 16px;
+    }
+
+    .hero {
+        padding: 40px 0 24px;
+    }
+
+    .hero-title {
+        font-size: 2.2rem;
+    }
+
+    .hero-tagline {
+        font-size: 1rem;
+    }
+
+    h1 {
+        font-size: 1.8rem;
+    }
+
+    .project-grid {
+        grid-template-columns: 1fr;
+        gap: 20px;
+    }
+
+    .gallery-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .holographic-card {
+        padding: 20px;
+        min-height: auto;
+    }
+
+    .about-card {
+        padding: 24px;
+    }
+
+    .error-code {
+        font-size: 5rem;
+    }
+
+    .btn {
+        padding: 8px 18px;
+        font-size: 0.85rem;
+    }
+
+    .site-footer {
+        margin-top: 40px;
+    }
+}
+
+@media (max-width: 480px) {
+    .hero-title {
+        font-size: 1.8rem;
+    }
+
+    .hero-cta {
+        flex-direction: column;
+        align-items: center;
+    }
+
+    .about-links {
+        flex-direction: column;
+    }
+
+    .card-actions {
+        flex-direction: column;
+        align-items: flex-start;
+    }
 }
