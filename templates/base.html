@@ -158,6 +158,7 @@
             currentIndex = index;
             showImage();
             overlay.classList.add('active');
+            overlay.scrollTop = 0;
             document.body.style.overflow = 'hidden';
         }
 
@@ -188,10 +189,6 @@
             document.getElementById('lightbox-close-btn').addEventListener('click', closeLightbox);
             document.getElementById('lightbox-prev-btn').addEventListener('click', () => navigate(-1));
             document.getElementById('lightbox-next-btn').addEventListener('click', () => navigate(1));
-
-            overlay.addEventListener('click', (e) => {
-                if (e.target === overlay) closeLightbox();
-            });
 
             overlay.addEventListener('click', (e) => {
                 if (e.target === overlay) closeLightbox();

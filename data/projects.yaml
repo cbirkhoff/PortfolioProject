@@ -43,3 +43,16 @@ maze-game:
     - Developed a first-person 3D engine with camera transformations and collision-responsive movement.
     - Implemented advanced lighting including exponential squared fog, point light attenuation for a player "torch" effect, and multi-texture mapping.
     - Optimized rendering with OpenGL Display Lists to pre-compile static geometry, maintaining 60 FPS as maze complexity scaled.
+  images:
+    - src: /static/images/MazeGameCoin.png
+      alt: Coins randomly generated throughout the maze, featuring a shader-based lighting effect
+    - src: /static/images/MazeGameEndMessage.png
+      alt: End message displayed when the player reaches the end of the maze
+    - src: /static/images/MazeGameEndSphere.png
+      alt: End sphere displayed when the player reaches the end of the maze
+    - src: /static/images/MazeGameFog.png
+      alt: Fog effect applied to the maze, simulating a darker environment
+    - src: /static/images/MazeGameMiniMap.png
+      alt: Mini-map overlay showing the player's position (red) and the maze layout
+    - src: /static/images/MazeGameShortestPath.png
+      alt: Shortest path visualization overlay, guiding the player to the exit

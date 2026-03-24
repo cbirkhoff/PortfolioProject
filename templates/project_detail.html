@@ -17,14 +17,6 @@
         {% endfor %}
     </div>
 
-    <div id="lightbox-overlay" class="lightbox-overlay">
-        <button class="lightbox-close" id="lightbox-close-btn">&times;</button>
-        <button class="lightbox-nav lightbox-prev" id="lightbox-prev-btn">&#8249;</button>
-        <img id="lightbox-img" src="" alt="">
-        <button class="lightbox-nav lightbox-next" id="lightbox-next-btn">&#8250;</button>
-        <div id="lightbox-caption" class="lightbox-caption"></div>
-    </div>
-
     {% if project.github %}
         <a href="{{ project.github }}" class="btn btn-ghost github-link" target="_blank" rel="noopener noreferrer">
             <svg class="icon-github" viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
@@ -58,4 +50,14 @@
             {% endfor %}
         </div>
     {% endif %}
+{% endblock %}
+
+{% block lightbox %}
+    <div id="lightbox-overlay" class="lightbox-overlay">
+        <button class="lightbox-close" id="lightbox-close-btn">&times;</button>
+        <button class="lightbox-nav lightbox-prev" id="lightbox-prev-btn">&#8249;</button>
+        <img id="lightbox-img" src="" alt="">
+        <button class="lightbox-nav lightbox-next" id="lightbox-next-btn">&#8250;</button>
+        <div id="lightbox-caption" class="lightbox-caption"></div>
+    </div>
 {% endblock %}
