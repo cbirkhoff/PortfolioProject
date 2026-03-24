@@ -4,20 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="d43b7b7e-47cf-4a5f-9856-b674863e726b" name="Changes" comment="updated bio">
-      <change afterPath="$PROJECT_DIR$/static/images/MazeGameCoin.png" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/static/images/MazeGameEndMessage.png" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/static/images/MazeGameEndSphere.png" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/static/images/MazeGameFog.png" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/static/images/MazeGameMiniMap.png" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/static/images/MazeGameShortestPath.png" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/data/about.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/data/about.yaml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/data/projects.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/data/projects.yaml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/static/style.css" beforeDir="false" afterPath="$PROJECT_DIR$/static/style.css" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/templates/base.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/base.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/templates/project_detail.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/project_detail.html" afterDir="false" />
-    </list>
+    <list default="true" id="d43b7b7e-47cf-4a5f-9856-b674863e726b" name="Changes" comment="Bug fixes in gallery and some CSS changes" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -155,7 +142,7 @@
       <workItem from="1773901077228" duration="6523000" />
       <workItem from="1773955217867" duration="6376000" />
       <workItem from="1774033282422" duration="66000" />
-      <workItem from="1774334255516" duration="2287000" />
+      <workItem from="1774334255516" duration="2372000" />
     </task>
     <task id="LOCAL-00001" summary="initial commit">
       <option name="closed" value="true" />
@@ -213,7 +200,15 @@
       <option name="project" value="LOCAL" />
       <updated>1774033335148</updated>
     </task>
-    <option name="localTasksCounter" value="8" />
+    <task id="LOCAL-00008" summary="Bug fixes in gallery and some CSS changes">
+      <option name="closed" value="true" />
+      <created>1774336574125</created>
+      <option name="number" value="00008" />
+      <option name="presentableId" value="LOCAL-00008" />
+      <option name="project" value="LOCAL" />
+      <updated>1774336574125</updated>
+    </task>
+    <option name="localTasksCounter" value="9" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -226,9 +221,10 @@
     <MESSAGE value="Fixed holographic effect and project gallery" />
     <MESSAGE value="Bug fixes and refactoring" />
     <MESSAGE value="updated bio" />
-    <option name="LAST_COMMIT_MESSAGE" value="updated bio" />
+    <MESSAGE value="Bug fixes in gallery and some CSS changes" />
+    <option name="LAST_COMMIT_MESSAGE" value="Bug fixes in gallery and some CSS changes" />
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
-    <SUITE FILE_PATH="coverage/PortfolioProject$PortfolioProject.coverage" NAME="PortfolioProject Coverage Results" MODIFIED="1774336455203" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
+    <SUITE FILE_PATH="coverage/PortfolioProject$PortfolioProject.coverage" NAME="PortfolioProject Coverage Results" MODIFIED="1774336587504" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
   </component>
 </project>
