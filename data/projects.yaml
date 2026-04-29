@@ -22,13 +22,13 @@ dblp-analysis:
     - Identified thematic outliers by training an Isolation Forest anomaly detection model, revealing niche research trends within the top 1% of the dataset.
     - Quantified author influence by constructing a collaboration graph of 1.4M nodes and 6.8M edges, calculating PageRank and Degree Centrality with NetworkX.
   images:
-    - src: /static/images/dblp-semantic-landscape.png
+    - src: images/dblp-semantic-landscape.png
       alt: GNN-derived semantic landscape of research communities
-    - src: /static/images/dblp-anomaly-tsne.png
+    - src: images/dblp-anomaly-tsne.png
       alt: t-SNE visualization of anomaly detection results
-    - src: /static/images/dblp-topic-trends.png
+    - src: images/dblp-topic-trends.png
       alt: Research topic trends from 2001 to 2017
-    - src: /static/images/dblp-confusion-matrix.png
+    - src: images/dblp-confusion-matrix.png
       alt: Confusion matrix between venues and GNN-discovered clusters
 
 maze-game:
@@ -44,15 +44,15 @@ maze-game:
     - Implemented advanced lighting including exponential squared fog, point light attenuation for a player "torch" effect, and multi-texture mapping.
     - Optimized rendering with OpenGL Display Lists to pre-compile static geometry, maintaining 60 FPS as maze complexity scaled.
   images:
-    - src: /static/images/MazeGameCoin.png
+    - src: images/MazeGameCoin.png
       alt: Coins randomly generated throughout the maze, featuring a shader-based lighting effect
-    - src: /static/images/MazeGameEndMessage.png
+    - src: images/MazeGameEndMessage.png
       alt: End message displayed when the player reaches the end of the maze
-    - src: /static/images/MazeGameEndSphere.png
+    - src: images/MazeGameEndSphere.png
       alt: End sphere displayed when the player reaches the end of the maze
-    - src: /static/images/MazeGameFog.png
+    - src: images/MazeGameFog.png
       alt: Fog effect applied to the maze, simulating a darker environment
-    - src: /static/images/MazeGameMiniMap.png
+    - src: images/MazeGameMiniMap.png
       alt: Mini-map overlay showing the player's position (red) and the maze layout
-    - src: /static/images/MazeGameShortestPath.png
+    - src: images/MazeGameShortestPath.png
       alt: Shortest path visualization overlay, guiding the player to the exit

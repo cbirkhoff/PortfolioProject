@@ -6,7 +6,7 @@
 {% block og_description %}{{ project.description }}{% endblock %}
 
 {% block content %}
-    <a href="/" class="card-link" style="margin-bottom: 20px;">← Back to Portfolio</a>
+    <a href="{{ url_for('home') }}" class="card-link" style="margin-bottom: 20px;">← Back to Portfolio</a>
 
     <h1>{{ project.title }}</h1>
     <p>{{ project.description }}</p>
@@ -44,7 +44,7 @@
         <div class="gallery-grid">
             {% for img in project.images %}
                 <div class="gallery-item">
-                    <img src="{{ img.src }}" alt="{{ img.alt }}" loading="lazy">
+                    <img src="{{ url_for('static', filename=img.src) }}" alt="{{ img.alt }}" loading="lazy">
                     <div class="gallery-caption">{{ img.alt }}</div>
                 </div>
             {% endfor %}
