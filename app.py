@@ -17,11 +17,11 @@ TECH_CATEGORIES = load_yaml('tech_categories.yaml')
 def home():
     return render_template('index.html', projects=PROJECTS, tech_categories=TECH_CATEGORIES, about=ABOUT)
 
-@app.route('/about')
+@app.route('/about/')
 def about():
     return render_template('about.html', about=ABOUT, tech_categories=TECH_CATEGORIES)
 
-@app.route('/project/<slug>')
+@app.route('/project/<slug>/')
 def project_detail(slug):
     project = PROJECTS.get(slug)
     if not project:
