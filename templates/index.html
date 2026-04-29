@@ -28,7 +28,7 @@
                     {% endfor %}
                 </div>
                 <div class="card-actions">
-                    <a href="/project/{{ slug }}" class="card-link">View Project →</a>
+                    <a href="{{ url_for('project_detail', slug=slug) }}" class="card-link">View Project →</a>
                     {% if project.github %}
                         <a href="{{ project.github }}" class="card-link github-link" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation();">
                             <svg class="icon-github" viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
@@ -91,7 +91,7 @@
                         </a>
                     {% endif %}
                     {% if about.links.resume %}
-                        <a href="/resume" class="btn btn-primary" target="_blank" rel="noopener noreferrer">
+                        <a href="{{ url_for('static', filename='CSResume.pdf') }}" class="btn btn-primary" target="_blank" rel="noopener noreferrer">
                             ↓ Resume
                         </a>
                     {% endif %}
