@@ -30,7 +30,7 @@ def project_detail(slug):
 
 @app.route('/resume')
 def resume():
-    return send_from_directory('static', 'CSResume.pdf', as_attachment=True)
+    return send_from_directory('static', 'RESUME_cbirkhoff.pdf', as_attachment=True)
 
 
 @app.errorhandler(404)
