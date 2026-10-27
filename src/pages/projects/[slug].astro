@@ -1,0 +1,53 @@
+---
+import { getCollection, render } from 'astro:content';
+import { Image } from 'astro:assets';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const projects = await getCollection('projects', ({ data }) => !data.draft);
+  return projects.map((project) => ({ params: { slug: project.id }, props: { project } }));
+}
+
+const { project } = Astro.props;
+const { title, summary, tech, links, images } = project.data;
+const { Content } = await render(project);
+---
+
+<BaseLayout title={`${title} | Cameron Pota Birkhoff`} description={summary}>
+  <p><a href="/#projects">Back to projects</a></p>
+  <article>
+    <h1>{title}</h1>
+    <p>{summary}</p>
+    <ul aria-label="Technologies">
+      {tech.map((item) => <li>{item}</li>)}
+    </ul>
+    {
+      (links.repo || links.demo) && (
+        <ul aria-label="Links">
+          {links.repo && <li><a href={links.repo}>Source code</a></li>}
+          {links.demo && <li><a href={links.demo}>Live demo</a></li>}
+        </ul>
+      )
+    }
+    <Content />
+    {
+      images.length > 0 && (
+        <section aria-labelledby="gallery">
+          <h2 id="gallery">Screenshots</h2>
+          {images.map((image) => (
+            <figure>
+              <Image
+                src={image.src}
+                alt={image.alt}
+                widths={[480, 800, 1200]}
+                sizes="(min-width: 48rem) 46rem, 100vw"
+                loading="lazy"
+              />
+              {image.caption && <figcaption>{image.caption}</figcaption>}
+            </figure>
+          ))}
+        </section>
+      )
+    }
+  </article>
+</BaseLayout>
