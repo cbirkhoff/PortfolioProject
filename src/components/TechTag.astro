@@ -1,0 +1,67 @@
+---
+import { techCategory } from '../lib/tech';
+
+interface Props {
+  name: string;
+}
+const { name } = Astro.props;
+---
+
+<span class="tech-tag" data-tech={techCategory(name)}>{name}</span>
+
+<style>
+  .tech-tag {
+    position: relative;
+    display: inline-block;
+    overflow: hidden;
+    padding: 4px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    transition: border-color 0.4s ease, color 0.4s ease, box-shadow 0.4s ease, filter 0.4s ease;
+  }
+
+  /* Iridescent sheet, revealed when the parent card is hovered. */
+  .tech-tag::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(
+      90deg,
+      rgba(128, 255, 170, 0.25),
+      rgba(30, 144, 255, 0.25),
+      rgba(167, 139, 250, 0.25),
+      rgba(0, 210, 210, 0.25),
+      rgba(128, 255, 170, 0.25)
+    );
+    background-size: 500% 100%;
+    background-position: calc(var(--px, 0.5) * 100%) 0%;
+    mix-blend-mode: overlay;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+    pointer-events: none;
+  }
+
+  .tech-tag[data-tech='lang'] { background: rgba(128, 255, 170, 0.15); border-color: rgba(128, 255, 170, 0.3); color: #80ffaa; }
+  .tech-tag[data-tech='framework'] { background: rgba(30, 144, 255, 0.15); border-color: rgba(30, 144, 255, 0.3); color: #6eb8ff; }
+  .tech-tag[data-tech='web'] { background: rgba(138, 43, 226, 0.15); border-color: rgba(138, 43, 226, 0.3); color: #b987f5; }
+  .tech-tag[data-tech='data'] { background: rgba(0, 210, 210, 0.15); border-color: rgba(0, 210, 210, 0.3); color: #66eeee; }
+  .tech-tag[data-tech='concept'] { background: rgba(255, 223, 0, 0.15); border-color: rgba(255, 223, 0, 0.3); color: #ffe066; }
+  .tech-tag[data-tech='default'] { background: rgba(255, 140, 50, 0.15); border-color: rgba(255, 140, 50, 0.3); color: #ffb070; }
+
+  :global(.holographic-card:hover) .tech-tag {
+    border-color: rgba(255, 255, 255, 0.3);
+    box-shadow: 0 0 12px -3px rgba(100, 255, 150, 0.2);
+    color: #fff;
+    filter: brightness(1.15);
+  }
+
+  :global(.holographic-card:hover) .tech-tag::after {
+    opacity: 1;
+  }
+</style>

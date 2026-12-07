@@ -1,0 +1,12 @@
+---
+import Base from '../layouts/Base.astro';
+import { url } from '../lib/url';
+---
+
+<Base title="Not found">
+  <section class="error-page">
+    <h1 class="error-code">404</h1>
+    <p class="error-message">Wrong way</p>
+    <a href={url()} class="btn btn-primary">Back home</a>
+  </section>
+</Base>

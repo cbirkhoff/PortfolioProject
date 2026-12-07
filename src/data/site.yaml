@@ -1,0 +1,27 @@
+site:
+  name: Cameron Pota Birkhoff
+  role: Software engineer · Data science & graphics
+  tagline: >-
+    I build data pipelines, ML models, and real-time 3D systems — from 25M-citation
+    graphs to procedurally generated worlds.
+  bio:
+    - >-
+      I'm a computer science graduate from the University of Houston who likes understanding
+      the world through data. I build projects around real datasets and everyday questions,
+      from graph analysis and machine learning to rendering and interactive tools.
+    - >-
+      I care about work that is both technically solid and fun to use: clear pipelines,
+      measurable results, and visuals that make the ideas easy to explore.
+  skills:
+    - Python
+    - C++
+    - SQL
+    - Probability
+    - Data Science
+    - Machine Learning
+    - Computer Graphics
+    - Digital image processing
+  links:
+    github: https://github.com/cbirkhoff
+    email: cpotabirkhoff@gmail.com
+    resume: RESUME_cbirkhoff.pdf

@@ -1,0 +1,276 @@
+:root {
+  --green: #80ffaa;
+  --green-rgb: 100, 255, 150;
+  --bg-deep: #0a1f0a;
+  --text: #fff;
+  --text-muted: rgba(255, 255, 255, 0.7);
+  --text-faint: rgba(255, 255, 255, 0.5);
+  --line: rgba(255, 255, 255, 0.08);
+  --glass: rgba(var(--green-rgb), 0.05);
+  --glass-border: rgba(var(--green-rgb), 0.15);
+  --holo-text: linear-gradient(90deg, #80ffaa, #5de0c0, #6ec4ff, #a78bfa, #5de0c0, #80ffaa);
+  --font: var(--font-space-grotesk), system-ui, sans-serif;
+}
+
+@keyframes gradientShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes holoShift {
+  to { background-position: 300% 50%; }
+}
+
+@keyframes ambientDrift {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-30px, 20px) scale(1.05); }
+  100% { transform: translate(20px, -15px) scale(0.97); }
+}
+
+@keyframes glitch {
+  0%, 88%, 100% { text-shadow: none; transform: skewX(0deg); }
+  90% { text-shadow: -3px 0 #ff00c8, 3px 0 #00fff9; transform: skewX(-2deg); }
+  92% { text-shadow: 3px 0 #ff00c8, -3px 0 #00fff9; transform: skewX(1.5deg); }
+  94% { text-shadow: -2px 0 #80ffaa, 2px 0 #6ec4ff; transform: skewX(-1deg); }
+  96% { text-shadow: none; transform: skewX(0deg); }
+}
+
+@keyframes pageEnter {
+  from { opacity: 0; transform: translateY(16px); }
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg-deep);
+  scroll-behavior: smooth;
+  scroll-padding-top: 70px;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  line-height: 1.6;
+  color: var(--text);
+}
+
+/* Fixed layers so the gradient and glow cover the whole scroll, not just one viewport. */
+body::before,
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+body::before {
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 50%, transparent 0%, rgba(0, 0, 0, 0.35) 100%),
+    linear-gradient(-45deg, #0a1f0a, #0d3b2e, #1a3a2a, #0f2b1f, #132e1e);
+  background-size: 100% 100%, 400% 400%;
+  animation: gradientShift 15s ease infinite;
+}
+
+body::after {
+  background:
+    radial-gradient(circle 400px at 25% 30%, rgba(var(--green-rgb), 0.04) 0%, transparent 70%),
+    radial-gradient(circle 350px at 75% 70%, rgba(30, 144, 255, 0.03) 0%, transparent 70%);
+  animation: ambientDrift 20s ease-in-out infinite alternate;
+}
+
+main {
+  width: min(1100px, 100% - 40px);
+  margin: 0 auto;
+  animation: pageEnter 0.5s ease both;
+}
+
+:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+h1 { font-size: 2.5rem; font-weight: 700; margin: 0 0 8px; }
+h2 { font-weight: 700; color: rgba(255, 255, 255, 0.9); }
+
+.section-heading {
+  font-size: 1.5rem;
+  margin: 0 0 20px;
+}
+
+section {
+  padding-top: 60px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 24px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font: 500 0.9rem var(--font);
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.btn-primary {
+  background: rgba(128, 255, 170, 0.15);
+  border-color: rgba(128, 255, 170, 0.4);
+  color: var(--green);
+}
+
+.btn-primary:hover {
+  background: rgba(128, 255, 170, 0.25);
+  box-shadow: 0 0 20px rgba(128, 255, 170, 0.15);
+  transform: translateY(-2px);
+}
+
+.btn-ghost {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.3);
+  transform: translateY(-2px);
+}
+
+.back-link {
+  display: inline-block;
+  margin-top: 30px;
+  color: var(--green);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.back-link:hover {
+  text-decoration: underline;
+}
+
+.glass-panel {
+  background: rgba(var(--green-rgb), 0.04);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(var(--green-rgb), 0.12);
+  border-radius: 16px;
+  padding: 40px;
+}
+
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hero {
+  text-align: center;
+  padding: 90px 0 20px;
+}
+
+.hero-title {
+  font-size: 3.5rem;
+  animation: glitch 5s infinite;
+}
+
+.hero-role {
+  margin: 0 0 16px;
+  font-size: 1.2rem;
+  font-weight: 500;
+  color: var(--green);
+}
+
+.hero-tagline {
+  max-width: 640px;
+  margin: 0 auto 32px;
+  font-size: 1.15rem;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.hero .cta-row {
+  justify-content: center;
+}
+
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 25px;
+  perspective: 1000px;
+}
+
+.about-bio {
+  font-size: 1.1rem;
+  line-height: 1.8;
+  color: rgba(255, 255, 255, 0.75);
+  margin: 0 0 24px;
+}
+
+.about-panel h3 {
+  margin: 32px 0 12px;
+  font-size: 1rem;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.about-panel .about-bio:first-child {
+  margin-top: 0;
+}
+
+.error-page {
+  text-align: center;
+  padding: 100px 0 0;
+}
+
+.error-code {
+  margin: 0;
+  font-size: 8rem;
+  line-height: 1;
+  background: var(--holo-text);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: holoShift 6s linear infinite;
+}
+
+.error-message {
+  margin: 0 0 32px;
+  font-size: 1.3rem;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+@media (max-width: 768px) {
+  html { scroll-padding-top: 90px; }
+  main { width: calc(100% - 32px); }
+  section { padding-top: 44px; }
+  .hero { padding-top: 56px; }
+  .hero-title { font-size: 2.2rem; }
+  .hero-tagline { font-size: 1rem; }
+  h1 { font-size: 1.8rem; }
+  .project-grid { grid-template-columns: 1fr; gap: 20px; }
+  .glass-panel { padding: 24px; }
+  .error-code { font-size: 5rem; }
+  .btn { padding: 8px 18px; font-size: 0.85rem; }
+}
+
+@media (max-width: 480px) {
+  .hero-title { font-size: 1.8rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+  html { scroll-behavior: auto; }
+}

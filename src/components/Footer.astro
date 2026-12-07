@@ -1,0 +1,49 @@
+---
+import { getSite } from '../lib/content';
+import { url } from '../lib/url';
+
+const { name, links } = await getSite();
+---
+
+<footer class="site-footer">
+  <div class="footer-links">
+    <a href={links.github} target="_blank" rel="noopener noreferrer">GitHub</a>
+    <span class="footer-dot" aria-hidden="true">·</span>
+    <a href={`mailto:${links.email}`}>Email</a>
+    <span class="footer-dot" aria-hidden="true">·</span>
+    <a href={url(links.resume)}>Resume</a>
+  </div>
+  <p class="footer-copy">© {new Date().getFullYear()} {name} · Built with Astro</p>
+</footer>
+
+<style>
+  .site-footer {
+    margin-top: 80px;
+    padding: 30px 20px;
+    border-top: 1px solid var(--line);
+    text-align: center;
+  }
+  .footer-links {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .footer-links a {
+    color: var(--text-faint);
+    text-decoration: none;
+    font-size: 0.9rem;
+    transition: color 0.3s ease;
+  }
+  .footer-links a:hover {
+    color: var(--green);
+  }
+  .footer-dot {
+    color: rgba(255, 255, 255, 0.2);
+  }
+  .footer-copy {
+    color: rgba(255, 255, 255, 0.3);
+    font-size: 0.8rem;
+    margin: 0;
+  }
+</style>

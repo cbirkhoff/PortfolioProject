@@ -1,0 +1,54 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import ProjectCard from '../components/ProjectCard.astro';
+import TechTag from '../components/TechTag.astro';
+import { getProjects, getSite } from '../lib/content';
+import { url } from '../lib/url';
+
+const site = await getSite();
+const projects = await getProjects();
+---
+
+<Base>
+  <section class="hero">
+    <h1 class="hero-title">{site.name}</h1>
+    <p class="hero-role">{site.role}</p>
+    <p class="hero-tagline">{site.tagline}</p>
+    <div class="cta-row">
+      <a href="#work" class="btn btn-primary">View work</a>
+      <a href={url(site.links.resume)} class="btn btn-ghost">Resume</a>
+    </div>
+  </section>
+
+  <section id="work">
+    <h2 class="section-heading">Selected work</h2>
+    <div class="project-grid">
+      {projects.map((project, index) => <ProjectCard project={project} index={index} />)}
+    </div>
+  </section>
+
+  <section id="about">
+    <h2 class="section-heading">About</h2>
+    <div class="glass-panel about-panel">
+      {site.bio.map((paragraph) => <p class="about-bio">{paragraph}</p>)}
+      <h3>Skills &amp; interests</h3>
+      <div class="tag-list">
+        {site.skills.map((skill) => <TechTag name={skill} />)}
+      </div>
+    </div>
+  </section>
+
+  <section id="contact">
+    <h2 class="section-heading">Contact</h2>
+    <div class="cta-row">
+      <a href={site.links.github} class="btn btn-ghost" target="_blank" rel="noopener noreferrer">
+        <Icon name="github" /> GitHub
+      </a>
+      <a href={`mailto:${site.links.email}`} class="btn btn-ghost">
+        <Icon name="mail" /> Email
+      </a>
+      <a href={url(site.links.resume)} class="btn btn-primary">↓ Resume</a>
+    </div>
+  </section>
+</Base>

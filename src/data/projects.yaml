@@ -1,0 +1,48 @@
+- id: dblp-analysis
+  order: 1
+  title: DBLP Dataset Analysis
+  description: >-
+    Analyzed 3M+ papers and 25M+ citations from the DBLP dataset to map the
+    evolution of Computer Science research using Graph Theory and Deep Learning.
+  tech: [Python, PyTorch Geometric, NetworkX, NLP, Scikit-learn]
+  details:
+    - Built a high-dimensional NLP pipeline using TF-IDF and Truncated SVD, reducing sparse text features from 5,000 to 100 dimensions for semantic similarity.
+    - Developed a Graph Neural Network (GNN) with PyTorch Geometric, leveraging citation networks and abstract embeddings to classify papers into venues with 77% accuracy.
+    - Identified thematic outliers by training an Isolation Forest anomaly detection model, revealing niche research trends within the top 1% of the dataset.
+    - Quantified author influence by constructing a collaboration graph of 1.4M nodes and 6.8M edges, calculating PageRank and Degree Centrality with NetworkX.
+  images:
+    - src: ../assets/projects/dblp-semantic-landscape.png
+      alt: GNN-derived semantic landscape of research communities
+    - src: ../assets/projects/dblp-anomaly-tsne.png
+      alt: t-SNE visualization of anomaly detection results
+    - src: ../assets/projects/dblp-topic-trends.png
+      alt: Research topic trends from 2001 to 2017
+    - src: ../assets/projects/dblp-confusion-matrix.png
+      alt: Confusion matrix between venues and GNN-discovered clusters
+
+- id: maze-game
+  order: 2
+  title: Maze Game (OpenGL)
+  description: >-
+    A procedurally generated 3D maze game with first-person navigation, real-time
+    lighting, and dynamic level scaling, built with PyOpenGL and Pygame.
+  tech: [Python, PyOpenGL, Pygame, GLSL, Algorithms]
+  details:
+    - Procedurally generated solvable 3D mazes using an Iterative Randomized Prim's Algorithm with dynamic level scaling.
+    - Integrated a BFS-based pathfinding system to calculate the shortest path, providing real-time visual navigation hints.
+    - Developed a first-person 3D engine with camera transformations and collision-responsive movement.
+    - Implemented advanced lighting including exponential squared fog, point light attenuation for a player "torch" effect, and multi-texture mapping.
+    - Optimized rendering with OpenGL Display Lists to pre-compile static geometry, maintaining 60 FPS as maze complexity scaled.
+  images:
+    - src: ../assets/projects/MazeGameCoin.png
+      alt: Coins randomly generated throughout the maze, featuring a shader-based lighting effect
+    - src: ../assets/projects/MazeGameEndMessage.png
+      alt: End message displayed when the player reaches the end of the maze
+    - src: ../assets/projects/MazeGameEndSphere.png
+      alt: End sphere displayed when the player reaches the end of the maze
+    - src: ../assets/projects/MazeGameFog.png
+      alt: Fog effect applied to the maze, simulating a darker environment
+    - src: ../assets/projects/MazeGameMiniMap.png
+      alt: Mini-map overlay showing the player's position (red) and the maze layout
+    - src: ../assets/projects/MazeGameShortestPath.png
+      alt: Shortest path visualization overlay, guiding the player to the exit
