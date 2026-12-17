@@ -4,9 +4,36 @@ import { url } from '../lib/url';
 ---
 
 <Base title="Not found">
-  <section class="error-page">
-    <h1 class="error-code">404</h1>
-    <p class="error-message">Wrong way</p>
-    <a href={url()} class="btn btn-primary">Back home</a>
-  </section>
+  <main class="lost">
+    <h1>404</h1>
+    <p>Wrong way</p>
+    <a href={url()} class="btn">Back home</a>
+  </main>
 </Base>
+
+<style>
+  .lost {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 8px;
+    min-height: 100dvh;
+    text-align: center;
+  }
+
+  h1 {
+    margin: 0;
+    font: 600 88px/1 var(--font-display);
+    letter-spacing: -0.02em;
+    color: var(--accent);
+  }
+
+  p {
+    margin: 0 0 16px;
+    color: var(--text-muted);
+  }
+
+  a {
+    text-decoration: none;
+  }
+</style>

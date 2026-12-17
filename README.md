@@ -2,6 +2,8 @@
 
 Personal portfolio for Cameron Pota Birkhoff, built with [Astro](https://astro.build) as a static site and deployed to GitHub Pages.
 
+The home page is a parking lot of gray cars. Headlights reveal the greeting, the cars dodge the cursor, and the play button turns the page into a small drift-racing loop (touch controls on phones). Pointing at the Maze Game card opens its project details in a dialog.
+
 ## Commands
 
 ```sh
@@ -11,13 +13,13 @@ npm run build    # build to dist/
 npm run check    # type-check
 ```
 
-## Adding a project
+## Layout
 
-1. Drop the screenshots into `src/assets/projects/`.
-2. Add an entry to `src/data/projects.yaml` (`id`, `order`, `title`, `description`, `tech`, `details`, optional `github` and `images`). The `id` becomes the URL: `/projects/<id>/`.
-3. Tech tag colors live in `src/lib/tech.ts`; unknown tags use the default color.
-
-Personal info, bio, skills and links are in `src/data/site.yaml`.
+- `src/components/FlatLot.tsx`: the interactive Preact island (cars, popups, HUD, touch controls).
+- `src/lib/lot.ts`: grid and popup layout.
+- `src/lib/race.ts`: track, driving physics, collisions and laps (no DOM).
+- `src/components/MazeDialog.astro` and `Gallery.astro`: the server-rendered project dialog.
+- `src/data/site.yaml` and `src/data/projects.yaml`: page title, description and project content. Images live in `src/assets/projects/`.
 
 ## Deployment
 

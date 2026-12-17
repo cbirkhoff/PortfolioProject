@@ -1,4 +1,4 @@
-import { getCollection, getEntry } from 'astro:content';
+import { getEntry } from 'astro:content';
 
 export async function getSite() {
   const entry = await getEntry('site', 'site');
@@ -6,7 +6,8 @@ export async function getSite() {
   return entry.data;
 }
 
-export async function getProjects() {
-  const projects = await getCollection('projects');
-  return projects.sort((a, b) => a.data.order - b.data.order);
+export async function getProject(id: string) {
+  const entry = await getEntry('projects', id);
+  if (!entry) throw new Error(`Missing project "${id}" in src/data/projects.yaml`);
+  return entry.data;
 }
