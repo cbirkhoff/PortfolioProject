@@ -6,7 +6,7 @@ export const BEAM = { w: 170, h: 220 };
 /** Each popup sits `gap` px above its car. The card's `h` is its usual content height; it grows upward if the text wraps longer. */
 export const POPUPS = [
   { id: 'maze', row: 1, col: 0, w: 240, h: 268, gap: 12 },
-  { id: 'play', row: 1, col: 1, w: 72, h: 72, gap: 40 },
+  { id: 'play', row: 1, col: 3, w: 72, h: 72, gap: 40 },
 ] as const;
 
 export type PopupId = (typeof POPUPS)[number]['id'];
@@ -55,7 +55,16 @@ export function gridSpots(w: number, h: number): Spot[] {
 
 export function spotAt(w: number, h: number, row: number, col: number): Spot {
   const spots = gridSpots(w, h);
-  return spots.find((s) => s.row === row && s.col === col) ?? spots[0]!;
+  const last = spots[spots.length - 1]!;
+  const r = Math.min(row, last.row);
+  const c = Math.min(col, last.col);
+  return spots.find((s) => s.row === r && s.col === c)!;
+}
+
+/** The car the play button hangs above, where the game starts and ends. */
+export function homeSpot(w: number, h: number): Spot {
+  const play = POPUPS.find((p) => p.id === 'play')!;
+  return spotAt(w, h, play.row, play.col);
 }
 
 const overlap = (a: Rect, b: Rect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;

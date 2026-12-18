@@ -1,5 +1,5 @@
 import { Component, type ComponentChildren, type JSX, type TargetedKeyboardEvent, type TargetedPointerEvent } from 'preact';
-import { BEAM, CAR, gridSpots, inBeam, popupSpots, spotAt, type PopupId } from '../lib/lot';
+import { BEAM, CAR, gridSpots, homeSpot, inBeam, popupSpots, type PopupId } from '../lib/lot';
 import {
   buildTrack, clamp, createSim, ease, fieldFor, noKeys, readBestLap, resizeSim, snapshot, stepSim,
   type KeyName, type Keys, type Sim, type Snapshot,
@@ -226,7 +226,7 @@ export default class FlatLot extends Component<Props, State> {
 
     if (mounted) {
       const spots = gridSpots(w, h);
-      const home = spotAt(w, h, 1, 1);
+      const home = homeSpot(w, h);
       const reach = Math.max(...spots.map((s) => Math.hypot(s.x - home.x, s.front - home.front)));
 
       for (const spot of spots) {

@@ -1,6 +1,6 @@
 /** Track geometry, driving physics, collisions and lap counting. No DOM. */
 
-import { CAR, spotAt } from './lot';
+import { CAR, homeSpot } from './lot';
 
 /** Narrowest road, still wider than the 50px car. */
 const MIN_ROAD = 64;
@@ -347,7 +347,7 @@ function startRace(s: Sim, track: Track, now: number) {
 }
 
 const homeFrom = (w: number, h: number): Point => {
-  const home = spotAt(w, h, 1, 1);
+  const home = homeSpot(w, h);
   return { x: home.x, y: home.front + CAR.h / 2 };
 };
 
