@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "sessionId": "551729c4-62a6-59c1-ab27-d6422da975c9",
+  "startedAt": "2026-12-18T19:01:46.916Z",
+  "endedAt": "2026-12-18T20:18:17.051Z",
+  "wallMinutes": 76.5,
+  "activeMinutes": 50.5,
+  "entrypoint": "remote_desktop",
+  "claudeCodeVersion": "2.1.352",
+  "branches": [
+    "claude/affectionate-dirac-xc1306",
+    "claude/determined-thompson-sd7s8r"
+  ],
+  "prompts": 11,
+  "requests": 104,
+  "tokens": {
+    "main": {
+      "input": 128,
+      "output": 60642,
+      "cacheRead": 9048535,
+      "cacheWrite": 131787
+    },
+    "subagents": {
+      "input": 87,
+      "output": 43754,
+      "cacheRead": 4358916,
+      "cacheWrite": 368252
+    }
+  },
+  "subagents": 4,
+  "toolCalls": {
+    "Agent": 4,
+    "AskUserQuestion": 3,
+    "Bash": 68,
+    "mcp__memory__memory_list": 1,
+    "mcp__memory__memory_write": 3,
+    "Read": 36,
+    "SendMessage": 1,
+    "SendUserFile": 1,
+    "SubagentHandback": 3,
+    "WrapUp": 2,
+    "Write": 1
+  },
+  "costUSD": 4.98,
+  "linesAdded": 204,
+  "linesRemoved": 0
+}
