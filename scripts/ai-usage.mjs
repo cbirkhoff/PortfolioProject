@@ -126,7 +126,8 @@ export function updateSession(transcript, projectDir, outDir) {
   const cwd = mainLines.find((l) => l.cwd)?.cwd;
   if (!cwd || !isInside(cwd, projectDir)) return false;
   const summary = summarizeSession(mainLines, subagentTranscripts(transcript));
-  if (!summary.sessionId) return false;
+  // The ledger schema needs both; a transcript without them has nothing worth recording.
+  if (!summary.sessionId || !summary.startedAt) return false;
   const file = join(outDir, `${summary.sessionId}.json`);
   const json = JSON.stringify(summary, null, 2) + '\n';
   if (existsSync(file) && readFileSync(file, 'utf8') === json) return false;
