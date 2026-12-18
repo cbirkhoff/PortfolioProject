@@ -6,11 +6,11 @@
     lighting, and dynamic level scaling, built with PyOpenGL and Pygame.
   tech: [Python, PyOpenGL, Pygame, GLSL, Algorithms]
   details:
-    - Every maze is generated fresh and is always solvable, and the mazes get bigger as you clear each level.
-    - A hint system works out the shortest way to the exit and shows it on screen as you move.
-    - Built the first-person 3D engine myself, including the camera and movement that stops you walking through walls.
-    - Fog and a torch that lights only what's near you keep the maze dark and atmospheric, with textured walls and floors.
-    - Runs smoothly at 60 frames per second, even as the mazes grow larger.
+    - Generates a new, always-solvable maze each level using a randomized version of Prim's algorithm.
+    - Finds the shortest path to the exit with breadth-first search (BFS) and shows it as a live hint.
+    - Custom first-person 3D engine with camera controls and wall collision.
+    - Fog, a torch-style point light and textured surfaces, written as GLSL shaders.
+    - Holds 60 FPS on larger mazes by pre-compiling static geometry with OpenGL display lists.
   images:
     - src: ../assets/projects/MazeGameCoin.png
       alt: Coins randomly generated throughout the maze, featuring a shader-based lighting effect
