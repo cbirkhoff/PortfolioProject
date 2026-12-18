@@ -1,0 +1,348 @@
+---
+import Base from '../layouts/Base.astro';
+import { compact, date, time, getAiUsage, hours, money, niceScale, number } from '../lib/ai-usage';
+import { url } from '../lib/url';
+
+const { sessions, sessionTokens, totals, toolCalls } = await getAiUsage();
+
+// Cumulative tokens: one point per session end, starting from zero at the first session's start.
+const W = 520;
+const H = 300;
+const pad = { top: 16, right: 28, bottom: 36, left: 52 };
+const plotW = W - pad.left - pad.right;
+const plotH = H - pad.top - pad.bottom;
+
+let running = 0;
+const steps = sessions
+  .map((s) => ({ t: Date.parse(s.endedAt), total: (running += sessionTokens(s)), id: s.sessionId }))
+  .sort((a, b) => a.t - b.t);
+const t0 = sessions.length ? Date.parse(sessions[0]!.startedAt) : 0;
+const t1 = Math.max(steps.at(-1)?.t ?? 0, t0 + 1);
+const yTicks = niceScale(totals.tokens);
+const yMax = yTicks.at(-1)!;
+const x = (t: number) => pad.left + ((t - t0) / (t1 - t0)) * plotW;
+const y = (v: number) => pad.top + plotH - (v / yMax) * plotH;
+const points = [{ t: t0, total: 0, id: 'start' }, ...steps];
+const line = points.map((p) => `${x(p.t).toFixed(1)},${y(p.total).toFixed(1)}`).join(' ');
+const area = `${x(t0)},${y(0)} ${line} ${x(t1).toFixed(1)},${y(0)}`;
+const xTicks = [0, 1 / 2, 1].map((f) => t0 + f * (t1 - t0));
+
+const spansDays = t1 - t0 > 2 * 86_400_000;
+const tickLabel = (t: number) => (spansDays ? date.format(t) : `${time.format(t)} UTC`);
+
+const maxCalls = toolCalls[0]?.[1] ?? 1;
+const shortName = (name: string) => name.replace(/^mcp__/, '').replace(/__/g, ' / ');
+
+const kpis = [
+  { label: 'Sessions', value: number.format(sessions.length) },
+  { label: 'Active time', value: hours(totals.activeMinutes) },
+  { label: 'Tokens', value: compact.format(totals.tokens), note: `${Math.round((totals.cacheReadTokens / (totals.tokens || 1)) * 100)}% cache reads` },
+  { label: 'Estimated cost', value: totals.costUSD === null ? 'n/a' : money.format(totals.costUSD) },
+];
+---
+
+<Base title="AI usage">
+  <main class="ai">
+    <a class="back" href={url()}>&larr; Home</a>
+    <h1>AI usage</h1>
+    <p class="intro">How this site was built with Claude Code. Every session is logged to the repository by a hook, so these numbers update as the work goes on.</p>
+
+    {
+      sessions.length === 0 ? (
+        <p class="empty">No sessions recorded yet. They appear here once a Claude Code session in this repository ends a turn.</p>
+      ) : (
+        <>
+          <ul class="kpis">
+            {kpis.map((k) => (
+              <li>
+                <span class="kpi-label">{k.label}</span>
+                <strong>{k.value}</strong>
+                {k.note && <span class="kpi-note">{k.note}</span>}
+              </li>
+            ))}
+          </ul>
+
+          <section aria-labelledby="growth">
+            <h2 id="growth">Cumulative tokens</h2>
+            <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby="growth-title growth-desc" class="chart">
+              <title id="growth-title">Cumulative tokens over time</title>
+              <desc id="growth-desc">{`${number.format(totals.tokens)} tokens across ${sessions.length} sessions, ${date.format(t0)} to ${date.format(t1)}. Times are UTC. The table below lists each session.`}</desc>
+              {yTicks.map((v) => (
+                <g>
+                  <line class="grid" x1={pad.left} x2={W - pad.right} y1={y(v)} y2={y(v)} />
+                  <text class="tick" x={pad.left - 8} y={y(v)} text-anchor="end" dominant-baseline="middle">{compact.format(v)}</text>
+                </g>
+              ))}
+              {xTicks.map((t, i) => (
+                <text class="tick" x={x(t)} y={H - 12} text-anchor={i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}>{tickLabel(t)}</text>
+              ))}
+              <polygon class="area" points={area} />
+              <polyline class="line" points={line} />
+              {steps.map((p) => (
+                <circle class="dot" cx={x(p.t)} cy={y(p.total)} r="4">
+                  <title>{`${date.format(p.t)} ${time.format(p.t)}: ${number.format(p.total)} tokens`}</title>
+                </circle>
+              ))}
+            </svg>
+          </section>
+
+          <section aria-labelledby="tools">
+            <h2 id="tools">Tool calls</h2>
+            <ul class="bars">
+              {toolCalls.slice(0, 10).map(([name, n]) => (
+                <li>
+                  <span class="bar-label">{shortName(name)}</span>
+                  <span class="bar-track"><span class="bar" style={`width: ${(n / maxCalls) * 100}%`}></span></span>
+                  <span class="bar-value">{number.format(n)}</span>
+                </li>
+              ))}
+            </ul>
+            {toolCalls.length > 10 && <p class="note">Plus {toolCalls.length - 10} less-used tools.</p>}
+          </section>
+
+          <section aria-labelledby="log">
+            <h2 id="log">Sessions</h2>
+            <div class="table-wrap" tabindex="0" role="region" aria-labelledby="log">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Branches</th>
+                    <th class="num">Active</th>
+                    <th class="num">Prompts</th>
+                    <th class="num">Tokens (main)</th>
+                    <th class="num">Tokens (subagents)</th>
+                    <th class="num">Subagents</th>
+                    <th class="num">Cost</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...sessions].reverse().map((s) => (
+                    <tr>
+                      <td>{date.format(Date.parse(s.startedAt))}</td>
+                      <td class="branches">{s.branches.join(', ') || 'n/a'}</td>
+                      <td class="num">{hours(s.activeMinutes)}</td>
+                      <td class="num">{number.format(s.prompts)}</td>
+                      <td class="num">{compact.format(Object.values(s.tokens.main).reduce((a, b) => a + b, 0))}</td>
+                      <td class="num">{compact.format(Object.values(s.tokens.subagents).reduce((a, b) => a + b, 0))}</td>
+                      <td class="num">{number.format(s.subagents)}</td>
+                      <td class="num">{s.costUSD === null ? 'n/a' : money.format(s.costUSD)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p class="note">
+              Tokens add input, output and prompt-cache reads and writes, so cache reads dominate. Active time counts gaps between events of up to five minutes. Cost is Claude Code's own estimate, subagents included.
+            </p>
+          </section>
+        </>
+      )
+    }
+  </main>
+</Base>
+
+<style>
+  .ai {
+    --series: #338ced;
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 40px 20px 80px;
+  }
+
+  .back {
+    color: var(--text-muted);
+    font-size: 14px;
+    text-decoration: none;
+  }
+
+  .back:hover,
+  .back:focus-visible {
+    color: var(--accent);
+  }
+
+  h1 {
+    margin: 16px 0 8px;
+    font: 600 clamp(40px, 8vw, 64px) / 1.05 var(--font-display);
+    letter-spacing: -0.02em;
+    color: var(--accent);
+  }
+
+  h2 {
+    margin: 0 0 12px;
+    font: 600 20px / 1.2 var(--font-display);
+  }
+
+  section {
+    margin-top: 40px;
+  }
+
+  .intro,
+  .empty,
+  .note {
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  .intro {
+    max-width: 60ch;
+    margin: 0 0 32px;
+  }
+
+  .note {
+    margin: 12px 0 0;
+    font-size: 13px;
+  }
+
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .kpis li {
+    display: grid;
+    gap: 4px;
+    padding: 16px;
+    border-top: 3px solid var(--accent);
+    background: var(--panel);
+  }
+
+  .kpi-label,
+  .kpi-note {
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  .kpis strong {
+    font: 600 32px / 1.1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .chart,
+  .bars,
+  .table-wrap {
+    background: var(--panel);
+  }
+
+  .chart {
+    display: block;
+    width: 100%;
+    max-width: 600px;
+    height: auto;
+  }
+
+  .grid {
+    stroke: rgba(255, 255, 255, 0.1);
+    stroke-width: 1;
+  }
+
+  .tick {
+    fill: var(--text-muted);
+    font-size: 14px;
+  }
+
+  .area {
+    fill: var(--series);
+    opacity: 0.12;
+  }
+
+  .line {
+    fill: none;
+    stroke: var(--series);
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
+
+  .dot {
+    fill: var(--series);
+    stroke: var(--panel);
+    stroke-width: 2;
+  }
+
+  .bars {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 16px;
+    list-style: none;
+  }
+
+  .bars li {
+    display: grid;
+    grid-template-columns: minmax(80px, 200px) 1fr 48px;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+  }
+
+  .bar-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .bar-track {
+    height: 14px;
+  }
+
+  .bar {
+    display: block;
+    height: 100%;
+    border-radius: 0 4px 4px 0;
+    background: var(--series);
+  }
+
+  .bar-value {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  th,
+  td {
+    padding: 10px 14px;
+    text-align: left;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  th {
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .branches {
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  @media (max-width: 520px) {
+    .bars li {
+      grid-template-columns: 1fr 40px;
+    }
+
+    .bar-track {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
+</style>

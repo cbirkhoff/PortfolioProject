@@ -8,6 +8,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
+    "ai:usage": "node scripts/ai-usage.mjs --all",
     "test": "vitest run"
   },
   "dependencies": {
