@@ -51,7 +51,9 @@ function messageCost(message, pricing) {
 
   const usd =
     (input * rates.input + output * rates.output + cacheRead * rates.cacheRead + write5m * rates.cacheWrite5m + write1h * rates.cacheWrite1h) / 1e6;
-  return usage.speed === 'fast' ? usd * pricing.fastMultiplier : usd;
+  const total = usage.speed === 'fast' ? usd * pricing.fastMultiplier : usd;
+  // A rate missing from the table makes this NaN; count the request as unpriced rather than void the session.
+  return Number.isFinite(total) ? total : null;
 }
 
 /** Adds each assistant message's usage once (streamed blocks repeat the message id). */

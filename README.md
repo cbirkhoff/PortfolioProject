@@ -48,7 +48,7 @@ Claude Code usage for this repository is committed as a ledger (`ai-usage/sessio
   }
   ```
 
-  `longPrompt` is optional and applies to a request whose prompt (input plus cache reads and writes) exceeds `above` tokens. Requests whose model is missing from the table are counted in `unpricedRequests` and add nothing to the cost. Without a table, the cost falls back to Claude Code's own checkpoint (which is written rarely and lags), or `null` if there is none.
+  `longPrompt` is optional and applies to a request whose prompt (input plus cache reads and writes) exceeds `above` tokens. Requests whose model is missing from the table, or whose prices are incomplete, are counted in `unpricedRequests` and add nothing to the cost. Without a table, the cost falls back to Claude Code's own checkpoint (which is written rarely and lags), or `null` if there is none.
 - **Reuse:** copy `scripts/ai-usage.mjs` and `.claude/settings.json` into another repository. It has no dependencies and needs Node 22 or newer.
 
 ## Deployment

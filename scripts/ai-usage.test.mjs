@@ -147,6 +147,13 @@ describe('cost estimate', () => {
     expect(s.unpricedRequests).toBe(1);
   });
 
+  it('counts requests with incomplete prices as unpriced', () => {
+    const table = { ...pricing, fastMultiplier: undefined, models: { ...pricing.models, 'model-c': { input: 1 } } };
+    const fast = { ...usage(M, 0), speed: 'fast' };
+    const s = cost([priced('m1', 'model-a', usage(M, 0)), priced('m2', 'model-c', usage(M, M)), priced('m3', 'model-a', fast)], table);
+    expect(s).toMatchObject({ costUSD: 1, unpricedRequests: 2 });
+  });
+
   it('falls back to the checkpoint without a price table', () => {
     const lines = [priced('m1', 'model-a', usage(M, 0)), { type: 'cost-state', totalCostUSD: 3.456 }];
     const s = cost(lines, null);
