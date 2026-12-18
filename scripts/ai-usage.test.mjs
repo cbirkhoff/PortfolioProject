@@ -27,6 +27,11 @@ describe('summarizeSession', () => {
     expect(s.tokens.main).toEqual({ input: 10, output: 5, cacheRead: 100, cacheWrite: 20 });
   });
 
+  it('folds MCP tools into one bucket so connected services stay private', () => {
+    const lines = [assistant('m1', 0, usage(1, 1), [toolUse('t1', 'mcp__crm__lookup'), toolUse('t2', 'mcp__mail__send')])];
+    expect(summarizeSession(lines).toolCalls).toEqual({ MCP: 2 });
+  });
+
   it('counts tool calls by name, once per tool_use id, sorted', () => {
     const lines = [
       assistant('m1', 0, usage(1, 1), [toolUse('t1', 'Read'), toolUse('t2', 'Bash')]),

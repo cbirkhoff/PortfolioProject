@@ -31,7 +31,6 @@ const spansDays = t1 - t0 > 2 * 86_400_000;
 const tickLabel = (t: number) => (spansDays ? date.format(t) : `${time.format(t)} UTC`);
 
 const maxCalls = toolCalls[0]?.[1] ?? 1;
-const shortName = (name: string) => name.replace(/^mcp__/, '').replace(/__/g, ' / ');
 
 const kpis = [
   { label: 'Sessions', value: number.format(sessions.length) },
@@ -91,7 +90,7 @@ const kpis = [
             <ul class="bars">
               {toolCalls.slice(0, 10).map(([name, n]) => (
                 <li>
-                  <span class="bar-label">{shortName(name)}</span>
+                  <span class="bar-label">{name}</span>
                   <span class="bar-track"><span class="bar" style={`width: ${(n / maxCalls) * 100}%`}></span></span>
                   <span class="bar-value">{number.format(n)}</span>
                 </li>

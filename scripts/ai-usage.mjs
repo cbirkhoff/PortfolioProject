@@ -46,7 +46,8 @@ function addUsage(lines, tokens, seenMessages, seenTools, toolCalls) {
     for (const item of Array.isArray(content) ? content : []) {
       if (item.type !== 'tool_use' || seenTools.has(item.id)) continue;
       seenTools.add(item.id);
-      toolCalls[item.name] = (toolCalls[item.name] ?? 0) + 1;
+      const name = item.name.startsWith('mcp__') ? 'MCP' : item.name;
+      toolCalls[name] = (toolCalls[name] ?? 0) + 1;
     }
   }
 }
