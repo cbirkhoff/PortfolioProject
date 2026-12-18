@@ -36,7 +36,11 @@ const kpis = [
   { label: 'Sessions', value: number.format(sessions.length) },
   { label: 'Active time', value: hours(totals.activeMinutes) },
   { label: 'Tokens', value: compact.format(totals.tokens), note: `${Math.round((totals.cacheReadTokens / (totals.tokens || 1)) * 100)}% cache reads` },
-  { label: 'Estimated cost', value: totals.costUSD === null ? 'n/a' : money.format(totals.costUSD) },
+  {
+    label: 'Estimated cost',
+    value: totals.costUSD === null ? 'n/a' : money.format(totals.costUSD),
+    note: totals.pricingAsOf ? `list prices as of ${totals.pricingAsOf}` : undefined,
+  },
 ];
 ---
 
@@ -125,14 +129,20 @@ const kpis = [
                       <td class="num">{compact.format(Object.values(s.tokens.main).reduce((a, b) => a + b, 0))}</td>
                       <td class="num">{compact.format(Object.values(s.tokens.subagents).reduce((a, b) => a + b, 0))}</td>
                       <td class="num">{number.format(s.subagents)}</td>
-                      <td class="num">{s.costUSD === null ? 'n/a' : money.format(s.costUSD)}</td>
+                      <td class="num">
+                        {s.costUSD === null ? 'n/a' : money.format(s.costUSD)}
+                        {s.costSource === 'checkpoint' && <sup title="Claude Code's own checkpoint, not a token estimate">&dagger;</sup>}
+                        {s.unpricedRequests ? <sup title={`${s.unpricedRequests} requests had no price and are not counted`}>*</sup> : null}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
             <p class="note">
-              Tokens add input, output and prompt-cache reads and writes, so cache reads dominate. Active time counts gaps between events of up to five minutes. Cost is Claude Code's own estimate, subagents included.
+              Tokens add input, output and prompt-cache reads and writes, so cache reads dominate. Active time counts gaps between events of up to five minutes. Cost is estimated from each request's tokens at list prices{totals.pricingAsOf ? ` as of ${totals.pricingAsOf}` : ''}, subagents included; it ignores any subscription discounts.
+              {totals.checkpointSessions > 0 && ' \u2020 marks sessions where only Claude Code\u2019s own, often lagging, cost checkpoint was available.'}
+              {totals.unpricedRequests > 0 && ` * marks sessions with requests that had no known price (${number.format(totals.unpricedRequests)} in total), so their cost is understated.`}
             </p>
           </section>
         </>

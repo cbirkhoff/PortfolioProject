@@ -29,6 +29,9 @@ export async function getAiUsage() {
       tokens: sum(sessionTokens),
       cacheReadTokens: sum((s) => s.tokens.main.cacheRead + s.tokens.subagents.cacheRead),
       costUSD: costs.length ? costs.reduce((a, b) => a + b, 0) : null,
+      checkpointSessions: sessions.filter((s) => s.costSource === 'checkpoint').length,
+      unpricedRequests: sum((s) => s.unpricedRequests ?? 0),
+      pricingAsOf: sessions.map((s) => s.pricingAsOf).filter((d) => d != null).sort().at(-1) ?? null,
     },
     toolCalls: [...toolCalls].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
   };

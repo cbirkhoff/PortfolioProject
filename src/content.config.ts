@@ -29,7 +29,7 @@ const tokens = z.object({ input: z.number(), output: z.number(), cacheRead: z.nu
 const aiSessions = defineCollection({
   loader: glob({ pattern: '*.json', base: './ai-usage/sessions' }),
   schema: z.object({
-    schema: z.literal(1),
+    schema: z.union([z.literal(1), z.literal(2)]),
     sessionId: z.string(),
     startedAt: z.string(),
     endedAt: z.string(),
@@ -44,6 +44,9 @@ const aiSessions = defineCollection({
     subagents: z.number(),
     toolCalls: z.record(z.string(), z.number()),
     costUSD: z.number().nullable(),
+    costSource: z.enum(['tokens', 'checkpoint']).nullish(),
+    pricingAsOf: z.string().nullish(),
+    unpricedRequests: z.number().optional(),
     linesAdded: z.number().nullable(),
     linesRemoved: z.number().nullable(),
   }),
