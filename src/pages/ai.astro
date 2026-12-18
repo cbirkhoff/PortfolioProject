@@ -13,9 +13,9 @@ const plotW = W - pad.left - pad.right;
 const plotH = H - pad.top - pad.bottom;
 
 let running = 0;
-const steps = sessions
-  .map((s) => ({ t: Date.parse(s.endedAt), total: (running += sessionTokens(s)), id: s.sessionId }))
-  .sort((a, b) => a.t - b.t);
+const steps = [...sessions]
+  .sort((a, b) => a.endedAt.localeCompare(b.endedAt))
+  .map((s) => ({ t: Date.parse(s.endedAt), total: (running += sessionTokens(s)), id: s.sessionId }));
 const t0 = sessions.length ? Date.parse(sessions[0]!.startedAt) : 0;
 const t1 = Math.max(steps.at(-1)?.t ?? 0, t0 + 1);
 const yTicks = niceScale(totals.tokens);
