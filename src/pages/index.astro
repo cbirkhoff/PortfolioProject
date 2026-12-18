@@ -1,0 +1,27 @@
+---
+import { getImage } from 'astro:assets';
+import FlatLot from '../components/FlatLot';
+import MazeDialog from '../components/MazeDialog.astro';
+import Base from '../layouts/Base.astro';
+import { getProject } from '../lib/content';
+
+const project = await getProject('maze-game');
+const first = project.images[0]!;
+const cardImage = await getImage({ src: first.src, width: 480, height: 280, format: 'webp' });
+---
+
+<Base>
+  <noscript slot="head"><style>.hello { mask-image: none !important; -webkit-mask-image: none !important; }</style></noscript>
+  <main>
+    <FlatLot
+      client:load
+      dialogId="maze-dialog"
+      card={{
+        title: project.title,
+        description: project.tagline,
+        image: { src: cardImage.src, width: cardImage.attributes.width, height: cardImage.attributes.height },
+      }}
+    />
+  </main>
+  <MazeDialog id="maze-dialog" project={project} />
+</Base>

@@ -1,0 +1,140 @@
+---
+import Gallery from './Gallery.astro';
+
+interface Props {
+  id: string;
+  project: {
+    title: string;
+    description: string;
+    tech: string[];
+    details: string[];
+    images: { src: ImageMetadata; alt: string }[];
+  };
+}
+const { id, project } = Astro.props;
+---
+
+<dialog id={id} class="project" aria-labelledby={`${id}-title`}>
+  <div class="project-body">
+    <form method="dialog">
+      <button class="project-close" aria-label="Close">&times;</button>
+    </form>
+    <h2 id={`${id}-title`}>{project.title}</h2>
+    <p class="project-lead">{project.description}</p>
+    <ul class="project-tech" aria-label="Technologies">
+      {project.tech.map((name) => <li>{name}</li>)}
+    </ul>
+    <h3>Highlights</h3>
+    <ul class="project-details">
+      {project.details.map((line) => <li>{line}</li>)}
+    </ul>
+    <h3>Gallery</h3>
+    <Gallery images={project.images} />
+  </div>
+</dialog>
+
+<style>
+  .project {
+    width: min(760px, calc(100vw - 32px));
+    max-width: none;
+    max-height: calc(100dvh - 32px);
+    padding: 0;
+    border: 0;
+    border-top: 3px solid var(--accent);
+    background: var(--panel);
+    color: var(--text);
+    font-family: var(--font-body);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+  }
+
+  .project::backdrop {
+    background: rgba(20, 21, 22, 0.7);
+  }
+
+  .project-body {
+    position: relative;
+    padding: 28px 32px 32px;
+  }
+
+  .project-close {
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    padding: 4px 12px;
+    border: 0;
+    background: none;
+    color: var(--text-muted);
+    font: 400 32px/1 var(--font-body);
+    cursor: pointer;
+    transition: color 0.2s;
+  }
+
+  .project-close:hover {
+    color: var(--accent);
+  }
+
+  h2 {
+    margin: 0 40px 8px 0;
+    font: 600 28px/1.2 var(--font-display);
+    color: var(--accent);
+  }
+
+  h3 {
+    margin: 28px 0 10px;
+    font: 600 16px/1.2 var(--font-display);
+    color: var(--text);
+  }
+
+  .project-lead {
+    margin: 0;
+    color: var(--text-muted);
+    line-height: 1.6;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .project-tech {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .project-tech li {
+    padding: 4px 10px;
+    border: 1px solid rgba(240, 238, 228, 0.25);
+    font-size: 13px;
+    color: var(--text);
+  }
+
+  .project-details {
+    display: grid;
+    gap: 8px;
+  }
+
+  .project-details li {
+    padding-left: 16px;
+    border-left: 2px solid rgba(255, 243, 214, 0.4);
+    color: var(--text-muted);
+    font-size: 14px;
+    line-height: 1.55;
+  }
+
+  @media (max-width: 520px) {
+    .project-body {
+      padding: 24px 18px 24px;
+    }
+  }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLDialogElement>('dialog.project').forEach((dialog) => {
+    dialog.addEventListener('click', (e) => {
+      if (e.target === dialog) dialog.close();
+    });
+  });
+</script>

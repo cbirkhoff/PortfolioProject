@@ -1,0 +1,368 @@
+:root {
+  --asphalt: #4b4e51;
+  --panel: #2b2d2f;
+  --accent: #fff3d6;
+  --text: #f0eee4;
+  --text-muted: #c9cbc6;
+  --font-display: var(--font-inter-tight), system-ui, sans-serif;
+  --font-body: var(--font-inter), system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--asphalt);
+  color: var(--text);
+  font-family: var(--font-body);
+}
+
+button {
+  font: inherit;
+}
+
+.lot {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 100dvh;
+  min-height: 640px;
+  background-color: var(--asphalt);
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1.2px),
+    radial-gradient(rgba(0, 0, 0, 0.16) 1px, transparent 1.2px),
+    radial-gradient(ellipse 600px 400px at 20% 30%, rgba(0, 0, 0, 0.1), transparent 70%),
+    radial-gradient(ellipse 700px 500px at 80% 75%, rgba(255, 255, 255, 0.04), transparent 70%);
+  background-size: 3px 3px, 5px 5px, 100% 100%, 100% 100%;
+  background-position: 0 0, 1px 2px, 0 0, 0 0;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hello {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hello h1 {
+  position: absolute;
+  inset: 80px 0 auto;
+  margin: 0;
+  text-align: center;
+  font: 600 88px/100px var(--font-display);
+  letter-spacing: -0.02em;
+  color: var(--accent);
+}
+
+.car {
+  position: absolute;
+}
+
+.car-shadow {
+  position: absolute;
+  left: 3px;
+  top: 4px;
+  width: 100%;
+  height: 100%;
+  border-radius: 13px;
+  background: rgba(0, 0, 0, 0.35);
+  filter: blur(3px);
+}
+
+.car svg {
+  position: relative;
+  display: block;
+}
+
+.popup {
+  position: absolute;
+  z-index: 2;
+  opacity: 0;
+  transform: translateY(12px) scale(0.96);
+  pointer-events: none;
+  transition: opacity 0.3s, transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.2s;
+}
+
+.popup.shown,
+.popup:focus-visible {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-top: 3px solid var(--accent);
+  background: var(--panel);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.card:hover,
+.card:focus-visible {
+  background: #34373a;
+}
+
+.card img {
+  display: block;
+  width: 100%;
+  height: 120px;
+  object-fit: cover;
+}
+
+.card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+}
+
+.card-title {
+  font: 600 20px var(--font-display);
+  color: var(--text);
+}
+
+.card-desc {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.card-open {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.play {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0 0 4px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--text);
+  box-shadow: 0 0 0 8px rgba(255, 243, 214, 0.18), 0 12px 30px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+}
+
+.play.shown:hover,
+.play:focus-visible {
+  transform: scale(1.08);
+  background: var(--accent);
+}
+
+/* The track keeps clear of the HUD and the touch pads: see fieldFor() in src/lib/race.ts. */
+.hud {
+  position: absolute;
+  z-index: 3;
+  top: 20px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 12px 14px 12px 22px;
+  transform: translateX(-50%);
+  background: var(--panel);
+  border-top: 3px solid var(--accent);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.hud strong {
+  font: 600 20px var(--font-display);
+}
+
+.hud .lap {
+  color: var(--accent);
+}
+
+.hud .clock {
+  min-width: 64px;
+  text-align: right;
+}
+
+.hud .dim {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.btn {
+  padding: 8px 14px;
+  border: 1px solid rgba(240, 238, 228, 0.3);
+  background: transparent;
+  color: var(--text);
+  font: 500 14px var(--font-body);
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+.btn:hover {
+  background: var(--accent);
+  color: var(--panel);
+}
+
+.notes {
+  position: absolute;
+  z-index: 3;
+  top: 94px;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.toast {
+  padding: 10px 18px;
+  background: var(--panel);
+  border-top: 3px solid var(--accent);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  font: 600 18px var(--font-display);
+  color: var(--accent);
+  animation: pop 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.drift {
+  padding: 6px 12px;
+  background: rgba(43, 45, 47, 0.9);
+  font: 600 16px var(--font-display);
+  color: var(--accent);
+}
+
+.hint {
+  padding: 6px 12px;
+  background: rgba(43, 45, 47, 0.9);
+  font-size: 13px;
+  color: var(--text-muted);
+  transition: opacity 0.8s;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+}
+
+.pad {
+  position: absolute;
+  z-index: 3;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 10px;
+  touch-action: none;
+}
+
+.pad-left {
+  left: max(16px, env(safe-area-inset-left));
+}
+
+.pad-right {
+  right: max(16px, env(safe-area-inset-right));
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.pad-row {
+  display: flex;
+  gap: 10px;
+}
+
+.pad button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border: 0;
+  border-top: 3px solid var(--accent);
+  background: rgba(43, 45, 47, 0.92);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  font: 600 14px var(--font-display);
+  touch-action: none;
+  cursor: pointer;
+}
+
+.pad button.on {
+  background: var(--accent);
+  color: var(--panel);
+}
+
+.pad .gas {
+  width: 88px;
+  height: 88px;
+  font-size: 16px;
+}
+
+.pad .drift-btn {
+  width: 100%;
+  height: 52px;
+}
+
+.pad svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: square;
+}
+
+@media (max-width: 520px) {
+  .hello h1 {
+    top: 36px;
+  }
+
+  .hud {
+    gap: 12px;
+    padding: 10px 10px 10px 14px;
+  }
+
+  .hud strong {
+    font-size: 17px;
+  }
+
+  .hud .clock {
+    min-width: 52px;
+  }
+
+  .hud .dim {
+    font-size: 13px;
+  }
+
+  .btn {
+    padding: 6px 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lot,
+  .lot * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
