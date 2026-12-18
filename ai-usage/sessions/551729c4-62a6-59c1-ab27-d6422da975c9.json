@@ -2,9 +2,9 @@
   "schema": 1,
   "sessionId": "551729c4-62a6-59c1-ab27-d6422da975c9",
   "startedAt": "2026-12-18T19:01:46.916Z",
-  "endedAt": "2026-12-18T20:18:17.051Z",
-  "wallMinutes": 76.5,
-  "activeMinutes": 50.5,
+  "endedAt": "2026-12-18T20:46:14.258Z",
+  "wallMinutes": 104.5,
+  "activeMinutes": 78.5,
   "entrypoint": "remote_desktop",
   "claudeCodeVersion": "2.1.352",
   "branches": [
@@ -12,34 +12,34 @@
     "claude/determined-thompson-sd7s8r"
   ],
   "prompts": 11,
-  "requests": 104,
+  "requests": 236,
   "tokens": {
     "main": {
-      "input": 128,
-      "output": 60642,
-      "cacheRead": 9048535,
-      "cacheWrite": 131787
+      "input": 160,
+      "output": 66094,
+      "cacheRead": 12549397,
+      "cacheWrite": 158687
     },
     "subagents": {
-      "input": 87,
-      "output": 43754,
-      "cacheRead": 4358916,
-      "cacheWrite": 368252
+      "input": 321,
+      "output": 178488,
+      "cacheRead": 21227226,
+      "cacheWrite": 705821
     }
   },
-  "subagents": 4,
+  "subagents": 5,
   "toolCalls": {
-    "Agent": 4,
+    "Agent": 5,
     "AskUserQuestion": 3,
-    "Bash": 68,
-    "mcp__memory__memory_list": 1,
-    "mcp__memory__memory_write": 3,
-    "Read": 36,
+    "Bash": 172,
+    "MCP": 4,
+    "Read": 76,
     "SendMessage": 1,
     "SendUserFile": 1,
-    "SubagentHandback": 3,
+    "Skill": 1,
+    "SubagentHandback": 6,
     "WrapUp": 2,
-    "Write": 1
+    "Write": 2
   },
   "costUSD": 4.98,
   "linesAdded": 204,
