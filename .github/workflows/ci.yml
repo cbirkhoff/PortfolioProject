@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches-ignore: [master]
+    branches: [master]
 
 permissions:
   contents: read
@@ -22,6 +22,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx astro check
+      - run: npm run check
       - run: npm test
       - run: npm run build
