@@ -151,3 +151,10 @@ export function inBeam(spot: Spot, mx: number, my: number): boolean {
   const ahead = spot.front - my;
   return ahead > 0 && ahead < 190 && Math.abs(mx - spot.x) < 40 + ahead * 0.35;
 }
+
+/** Where a car's centre ends up when it swings `deg` degrees clockwise about its pivot, 82% of the way back from its nose. */
+export function swungPose(x: number, front: number, deg: number): { x: number; y: number; a: number } {
+  const a = (deg * Math.PI) / 180;
+  const arm = CAR.h * 0.32;
+  return { x: x + arm * Math.sin(a), y: front + CAR.h * 0.82 - arm * Math.cos(a), a };
+}
