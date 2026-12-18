@@ -27,10 +27,28 @@ npm run ai:usage # rebuild the AI usage ledger from local Claude Code transcript
 
 Claude Code usage for this repository is committed as a ledger (`ai-usage/sessions/<sessionId>.json`) and shown at `/ai/`.
 
-- **Captured:** per session, start/end time, wall and active minutes (gaps over five minutes are ignored), prompt and request counts, tokens split into the main session and its subagents (input, output, cache reads, cache writes), tool-call counts by tool name (all MCP connector tools folded into one `MCP` count, so connected services stay private), and Claude Code's own cost and lines-changed totals.
+- **Captured:** per session, start/end time, wall and active minutes (gaps over five minutes are ignored), prompt and request counts, tokens split into the main session and its subagents (input, output, cache reads, cache writes), tool-call counts by tool name (all MCP connector tools folded into one `MCP` count, so connected services stay private), an estimated cost (see below) and Claude Code's own lines-changed totals.
 - **Not captured:** prompt or response text, subagent descriptions, file paths, working directories, model names and credentials.
 - **How it works:** `.claude/settings.json` runs `scripts/ai-usage.mjs` on the `Stop` and `SessionEnd` hooks. It reads the session's transcript from `~/.claude/projects` (or `$CLAUDE_CONFIG_DIR`), rewrites that session's file only if it changed, and never fails a session. It does not commit; review and commit the ledger changes yourself.
 - **Backfill:** `npm run ai:usage` scans every session recorded for this project, worktrees included. Use `--project-dir <path>` to point it at a different checkout.
+- **Cost:** estimated per request from its tokens (input, output, cache reads, 5-minute and 1-hour cache writes) at list prices, with the long-prompt tier and the fast-mode multiplier applied where the table says so. Prices are API list prices, so subscription or plan discounts are not reflected. Each entry records `costSource` (`tokens` or `checkpoint`), `pricingAsOf` and `unpricedRequests`; `linesAdded` and `linesRemoved` are always Claude Code's checkpoint values.
+- **Price table:** a JSON file kept outside the repository on purpose, so model names never get committed. It is read from `$AI_USAGE_PRICING`, else `<claude config dir>/ai-usage/pricing.json` (`$CLAUDE_CONFIG_DIR` or `~/.claude`). Prices are USD per million tokens:
+
+  ```json
+  {
+    "asOf": "YYYY-MM-DD",
+    "source": "where the prices came from",
+    "fastMultiplier": 2,
+    "models": {
+      "<model-id>": {
+        "input": 0, "output": 0, "cacheWrite5m": 0, "cacheWrite1h": 0, "cacheRead": 0,
+        "longPrompt": { "above": 200000, "input": 0, "output": 0, "cacheWrite5m": 0, "cacheWrite1h": 0, "cacheRead": 0 }
+      }
+    }
+  }
+  ```
+
+  `longPrompt` is optional and applies to a request whose prompt (input plus cache reads and writes) exceeds `above` tokens. Requests whose model is missing from the table are counted in `unpricedRequests` and add nothing to the cost. Without a table, the cost falls back to Claude Code's own checkpoint (which is written rarely and lags), or `null` if there is none.
 - **Reuse:** copy `scripts/ai-usage.mjs` and `.claude/settings.json` into another repository. It has no dependencies and needs Node 22 or newer.
 
 ## Deployment
