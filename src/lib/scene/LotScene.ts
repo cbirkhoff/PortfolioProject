@@ -155,6 +155,7 @@ export class LotScene {
     this.resize(view.w, view.h);
     if (!was || was.game !== view.game) {
       this.toggled = this.clock;
+      if (view.game && !this.animating) this.last = 0;
       if (view.game) this.shown = 1;
     }
     // While driving the shell renders every frame, so draw in step with it rather than a frame later.
@@ -207,7 +208,10 @@ export class LotScene {
   }
 
   private request() {
-    if (!this.frame) this.frame = requestAnimationFrame(this.loop);
+    if (this.frame) return;
+    // After idling, restart the clock so the first frame does not jump by the whole idle time.
+    if (!this.animating) this.last = 0;
+    this.frame = requestAnimationFrame(this.loop);
   }
 
   private loop = (now: number) => {
@@ -220,7 +224,7 @@ export class LotScene {
   private draw(now: number) {
     const { view, renderer } = this;
     if (!view || document.hidden || renderer.getContext().isContextLost()) return;
-    const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
+    const dt = this.last ? Math.min(0.1, Math.max(0, (now - this.last) / 1000)) : 0;
     this.last = now;
     this.clock += dt;
     this.animating = this.step(view, dt);
