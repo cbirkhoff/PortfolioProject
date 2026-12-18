@@ -92,6 +92,80 @@ describe('summarizeSession', () => {
   });
 });
 
+describe('cost estimate', () => {
+  const rates = { input: 1, output: 2, cacheWrite5m: 3, cacheWrite1h: 4, cacheRead: 0.5 };
+  const pricing = {
+    asOf: '2026-01-01',
+    fastMultiplier: 2,
+    models: {
+      'model-a': rates,
+      'model-b': { ...rates, longPrompt: { above: 1000, input: 10, output: 20, cacheWrite5m: 30, cacheWrite1h: 40, cacheRead: 5 } },
+    },
+  };
+  const priced = (id, model, usageFields) => ({
+    ...assistant(id, 0, usageFields),
+    message: { id, model, usage: usageFields, content: [] },
+  });
+  const cost = (lines, table = pricing) => summarizeSession(lines, [], table);
+  // 1M tokens of each class costs exactly its price, so numbers below read as dollars.
+  const M = 1e6;
+
+  it('prices all four token classes', () => {
+    const s = cost([priced('m1', 'model-a', usage(M, M, M, M))]);
+    expect(s.costUSD).toBe(1 + 2 + 0.5 + 3);
+    expect(s.costSource).toBe('tokens');
+    expect(s.pricingAsOf).toBe('2026-01-01');
+    expect(s.unpricedRequests).toBe(0);
+  });
+
+  it('prices 5m and 1h cache writes separately', () => {
+    const split = { ...usage(0, 0, 0, 2 * M), cache_creation: { ephemeral_5m_input_tokens: M, ephemeral_1h_input_tokens: M } };
+    expect(cost([priced('m1', 'model-a', split)]).costUSD).toBe(3 + 4);
+  });
+
+  it('treats cache writes as 5m when the split is missing', () => {
+    expect(cost([priced('m1', 'model-a', usage(0, 0, 0, 2 * M))]).costUSD).toBe(6);
+  });
+
+  it('switches to the long-prompt tier above the threshold', () => {
+    const at = cost([priced('m1', 'model-b', usage(1000, 0))]);
+    const over = cost([priced('m1', 'model-b', usage(500, 0, 400, 101))]);
+    expect(at.costUSD).toBe(0);
+    expect(over.costUSD).toBe(0.01);
+    expect(cost([priced('m1', 'model-b', usage(M, 0))]).costUSD).toBe(10);
+  });
+
+  it('multiplies fast messages', () => {
+    const fast = { ...usage(M, 0), speed: 'fast' };
+    expect(cost([priced('m1', 'model-a', fast)]).costUSD).toBe(2);
+  });
+
+  it('counts requests with unknown models and keeps pricing the rest', () => {
+    const s = cost([priced('m1', 'model-a', usage(M, 0)), priced('m2', 'model-z', usage(M, 0)), priced('m3', 'model-z', usage(0, 0))]);
+    expect(s.costUSD).toBe(1);
+    expect(s.costSource).toBe('tokens');
+    expect(s.unpricedRequests).toBe(1);
+  });
+
+  it('falls back to the checkpoint without a price table', () => {
+    const lines = [priced('m1', 'model-a', usage(M, 0)), { type: 'cost-state', totalCostUSD: 3.456 }];
+    const s = cost(lines, null);
+    expect(s).toMatchObject({ costUSD: 3.46, costSource: 'checkpoint', pricingAsOf: null, unpricedRequests: 0 });
+    expect(cost([priced('m1', 'model-a', usage(M, 0))], null)).toMatchObject({ costUSD: null, costSource: null });
+  });
+
+  it('does not double-count a streamed message', () => {
+    const line = priced('m1', 'model-a', usage(M, 0));
+    expect(cost([line, line]).costUSD).toBe(1);
+    expect(summarizeSession([line], [[line]], pricing).costUSD).toBe(1);
+  });
+
+  it('leaks no model ids into the entry', () => {
+    const json = JSON.stringify(cost([priced('m1', 'model-a', usage(M, 0)), priced('m2', 'model-z', usage(1, 1))]));
+    for (const id of ['model-a', 'model-b', 'model-z']) expect(json).not.toContain(id);
+  });
+});
+
 describe('helpers', () => {
   it('encodes project dirs like Claude Code', () => {
     expect(encodeProjectDir('/home/user/PortfolioProject')).toBe('-home-user-PortfolioProject');

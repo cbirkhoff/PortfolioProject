@@ -7,7 +7,7 @@ import { basename, dirname, join, relative, resolve, isAbsolute } from 'node:pat
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ACTIVE_GAP_MS = 5 * 60 * 1000;
-const SCHEMA = 1;
+const SCHEMA = 2;
 
 const round = (n, digits) => Math.round(n * 10 ** digits) / 10 ** digits;
 const emptyTokens = () => ({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
@@ -31,8 +31,31 @@ function isPrompt(line) {
   return content.length > 0 && !content.some((item) => item.type === 'tool_result');
 }
 
+/** USD for one message at list prices (per million tokens), or null when its model has no price. */
+function messageCost(message, pricing) {
+  const { usage, model } = message;
+  const input = usage.input_tokens ?? 0;
+  const output = usage.output_tokens ?? 0;
+  const cacheRead = usage.cache_read_input_tokens ?? 0;
+  const cacheWrite = usage.cache_creation_input_tokens ?? 0;
+  if (input + output + cacheRead + cacheWrite === 0) return 0;
+
+  const price = Object.hasOwn(pricing.models, model) ? pricing.models[model] : null;
+  if (!price) return null;
+  const rates = price.longPrompt && input + cacheRead + cacheWrite > price.longPrompt.above ? price.longPrompt : price;
+
+  const split = usage.cache_creation;
+  const hasSplit = split && (split.ephemeral_5m_input_tokens != null || split.ephemeral_1h_input_tokens != null);
+  const write5m = hasSplit ? (split.ephemeral_5m_input_tokens ?? 0) : cacheWrite;
+  const write1h = hasSplit ? (split.ephemeral_1h_input_tokens ?? 0) : 0;
+
+  const usd =
+    (input * rates.input + output * rates.output + cacheRead * rates.cacheRead + write5m * rates.cacheWrite5m + write1h * rates.cacheWrite1h) / 1e6;
+  return usage.speed === 'fast' ? usd * pricing.fastMultiplier : usd;
+}
+
 /** Adds each assistant message's usage once (streamed blocks repeat the message id). */
-function addUsage(lines, tokens, seenMessages, seenTools, toolCalls) {
+function addUsage(lines, tokens, seenMessages, seenTools, toolCalls, estimate, pricing) {
   for (const line of lines) {
     if (line.type !== 'assistant' || !line.message) continue;
     const { id, usage, content } = line.message;
@@ -42,6 +65,11 @@ function addUsage(lines, tokens, seenMessages, seenTools, toolCalls) {
       tokens.output += usage.output_tokens ?? 0;
       tokens.cacheRead += usage.cache_read_input_tokens ?? 0;
       tokens.cacheWrite += usage.cache_creation_input_tokens ?? 0;
+      if (pricing) {
+        const usd = messageCost(line.message, pricing);
+        if (usd === null) estimate.unpriced++;
+        else estimate.usd += usd;
+      }
     }
     for (const item of Array.isArray(content) ? content : []) {
       if (item.type !== 'tool_use' || seenTools.has(item.id)) continue;
@@ -62,21 +90,23 @@ function activeMs(timestamps) {
   return total;
 }
 
-/** Pure: turns a session's transcript lines into its ledger entry. */
-export function summarizeSession(mainLines, subagentLines = []) {
+/** Pure: turns a session's transcript lines into its ledger entry. `pricing` is the price table, if any. */
+export function summarizeSession(mainLines, subagentLines = [], pricing = null) {
   const all = [...mainLines, ...subagentLines.flat()];
   const seenMessages = new Set();
   const seenTools = new Set();
   const toolCalls = {};
   const main = emptyTokens();
   const subagents = emptyTokens();
-  addUsage(mainLines, main, seenMessages, seenTools, toolCalls);
-  for (const lines of subagentLines) addUsage(lines, subagents, seenMessages, seenTools, toolCalls);
+  const estimate = { usd: 0, unpriced: 0 };
+  addUsage(mainLines, main, seenMessages, seenTools, toolCalls, estimate, pricing);
+  for (const lines of subagentLines) addUsage(lines, subagents, seenMessages, seenTools, toolCalls, estimate, pricing);
 
   const times = all.map((l) => Date.parse(l.timestamp)).filter(Number.isFinite);
   const cost = mainLines.findLast((l) => l.type === 'cost-state');
   const sessionId = mainLines.find((l) => l.sessionId)?.sessionId ?? null;
   const unique = (key) => [...new Set(mainLines.map((l) => l[key]).filter(Boolean))];
+  const checkpointCost = typeof cost?.totalCostUSD === 'number' ? round(cost.totalCostUSD, 2) : null;
   const start = Math.min(...times);
   const end = Math.max(...times);
 
@@ -95,7 +125,10 @@ export function summarizeSession(mainLines, subagentLines = []) {
     tokens: { main, subagents },
     subagents: subagentLines.length,
     toolCalls: Object.fromEntries(Object.entries(toolCalls).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
-    costUSD: typeof cost?.totalCostUSD === 'number' ? round(cost.totalCostUSD, 2) : null,
+    costUSD: pricing ? round(estimate.usd, 2) : checkpointCost,
+    costSource: pricing ? 'tokens' : checkpointCost === null ? null : 'checkpoint',
+    pricingAsOf: pricing?.asOf ?? null,
+    unpricedRequests: estimate.unpriced,
     linesAdded: cost?.totalLinesAdded ?? null,
     linesRemoved: cost?.totalLinesRemoved ?? null,
   };
@@ -104,6 +137,17 @@ export function summarizeSession(mainLines, subagentLines = []) {
 export const encodeProjectDir = (dir) => dir.replace(/[^a-zA-Z0-9]/g, '-');
 
 const claudeDir = () => process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude');
+
+/** The price table lives outside the repository so model names never reach it. Null when absent or unreadable. */
+export function loadPricing() {
+  const file = process.env.AI_USAGE_PRICING || join(claudeDir(), 'ai-usage', 'pricing.json');
+  try {
+    const pricing = JSON.parse(readFileSync(file, 'utf8'));
+    return pricing?.models && typeof pricing.models === 'object' ? pricing : null;
+  } catch {
+    return null;
+  }
+}
 
 const isInside = (child, parent) => {
   const rel = relative(resolve(parent), resolve(child));
@@ -122,11 +166,11 @@ function subagentTranscripts(transcript) {
 }
 
 /** Writes the session's ledger file unless unchanged. Returns true when it wrote. */
-export function updateSession(transcript, projectDir, outDir) {
+export function updateSession(transcript, projectDir, outDir, pricing = null) {
   const mainLines = readLines(transcript);
   const cwd = mainLines.find((l) => l.cwd)?.cwd;
   if (!cwd || !isInside(cwd, projectDir)) return false;
-  const summary = summarizeSession(mainLines, subagentTranscripts(transcript));
+  const summary = summarizeSession(mainLines, subagentTranscripts(transcript), pricing);
   // The ledger schema needs both; a transcript without them has nothing worth recording.
   if (!summary.sessionId || !summary.startedAt) return false;
   const file = join(outDir, `${summary.sessionId}.json`);
@@ -165,10 +209,11 @@ function main() {
   const defaultDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
   const projectDir = resolve(args.includes('--project-dir') ? flag('--project-dir') : defaultDir);
   const outDir = join(defaultDir, 'ai-usage', 'sessions');
+  const pricing = loadPricing();
 
   if (args.includes('--all')) {
     const files = projectTranscripts(projectDir);
-    const written = files.filter((f) => updateSession(f, projectDir, outDir)).length;
+    const written = files.filter((f) => updateSession(f, projectDir, outDir, pricing)).length;
     console.log(`ai-usage: ${files.length} transcripts scanned, ${written} sessions written`);
     return;
   }
@@ -180,7 +225,7 @@ function main() {
   }
   try {
     const { transcript_path: transcript } = JSON.parse(readStdin() || '{}');
-    if (transcript && existsSync(transcript)) updateSession(transcript, projectDir, outDir);
+    if (transcript && existsSync(transcript)) updateSession(transcript, projectDir, outDir, pricing);
   } catch (error) {
     console.error(`ai-usage: skipped (${error.message})`);
   }
