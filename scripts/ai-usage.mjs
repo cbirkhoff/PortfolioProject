@@ -1,0 +1,187 @@
+#!/usr/bin/env node
+// Summarizes Claude Code transcripts into one JSON file per session (ai-usage/sessions).
+// Only counts and timings are written: no prompts, responses, paths or model names.
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, dirname, join, relative, resolve, isAbsolute } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ACTIVE_GAP_MS = 5 * 60 * 1000;
+const SCHEMA = 1;
+
+const round = (n, digits) => Math.round(n * 10 ** digits) / 10 ** digits;
+const emptyTokens = () => ({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
+
+export const parseJsonl = (text) =>
+  text.split('\n').flatMap((line) => {
+    try {
+      return line.trim() ? [JSON.parse(line)] : [];
+    } catch {
+      return [];
+    }
+  });
+
+/** A genuine typed prompt: not meta, not a peer/synthetic message, not a tool result. */
+function isPrompt(line) {
+  if (line.type !== 'user' || line.isMeta || line.isSidechain) return false;
+  if (line.origin?.kind && line.origin.kind !== 'human') return false;
+  const content = line.message?.content;
+  if (typeof content === 'string') return content.trim() !== '';
+  if (!Array.isArray(content)) return false;
+  return content.length > 0 && !content.some((item) => item.type === 'tool_result');
+}
+
+/** Adds each assistant message's usage once (streamed blocks repeat the message id). */
+function addUsage(lines, tokens, seenMessages, seenTools, toolCalls) {
+  for (const line of lines) {
+    if (line.type !== 'assistant' || !line.message) continue;
+    const { id, usage, content } = line.message;
+    if (id && !seenMessages.has(id) && usage) {
+      seenMessages.add(id);
+      tokens.input += usage.input_tokens ?? 0;
+      tokens.output += usage.output_tokens ?? 0;
+      tokens.cacheRead += usage.cache_read_input_tokens ?? 0;
+      tokens.cacheWrite += usage.cache_creation_input_tokens ?? 0;
+    }
+    for (const item of Array.isArray(content) ? content : []) {
+      if (item.type !== 'tool_use' || seenTools.has(item.id)) continue;
+      seenTools.add(item.id);
+      toolCalls[item.name] = (toolCalls[item.name] ?? 0) + 1;
+    }
+  }
+}
+
+function activeMs(timestamps) {
+  const sorted = [...timestamps].sort((a, b) => a - b);
+  let total = 0;
+  for (let i = 1; i < sorted.length; i++) {
+    const gap = sorted[i] - sorted[i - 1];
+    if (gap <= ACTIVE_GAP_MS) total += gap;
+  }
+  return total;
+}
+
+/** Pure: turns a session's transcript lines into its ledger entry. */
+export function summarizeSession(mainLines, subagentLines = []) {
+  const all = [...mainLines, ...subagentLines.flat()];
+  const seenMessages = new Set();
+  const seenTools = new Set();
+  const toolCalls = {};
+  const main = emptyTokens();
+  const subagents = emptyTokens();
+  addUsage(mainLines, main, seenMessages, seenTools, toolCalls);
+  for (const lines of subagentLines) addUsage(lines, subagents, seenMessages, seenTools, toolCalls);
+
+  const times = all.map((l) => Date.parse(l.timestamp)).filter(Number.isFinite);
+  const cost = mainLines.findLast((l) => l.type === 'cost-state');
+  const sessionId = mainLines.find((l) => l.sessionId)?.sessionId ?? null;
+  const unique = (key) => [...new Set(mainLines.map((l) => l[key]).filter(Boolean))];
+  const start = Math.min(...times);
+  const end = Math.max(...times);
+
+  return {
+    schema: SCHEMA,
+    sessionId,
+    startedAt: times.length ? new Date(start).toISOString() : null,
+    endedAt: times.length ? new Date(end).toISOString() : null,
+    wallMinutes: times.length ? round((end - start) / 60000, 1) : 0,
+    activeMinutes: round(activeMs(times) / 60000, 1),
+    entrypoint: unique('entrypoint')[0] ?? null,
+    claudeCodeVersion: unique('version').at(-1) ?? null,
+    branches: unique('gitBranch').sort(),
+    prompts: mainLines.filter(isPrompt).length,
+    requests: seenMessages.size,
+    tokens: { main, subagents },
+    subagents: subagentLines.length,
+    toolCalls: Object.fromEntries(Object.entries(toolCalls).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
+    costUSD: typeof cost?.totalCostUSD === 'number' ? round(cost.totalCostUSD, 2) : null,
+    linesAdded: cost?.totalLinesAdded ?? null,
+    linesRemoved: cost?.totalLinesRemoved ?? null,
+  };
+}
+
+export const encodeProjectDir = (dir) => dir.replace(/[^a-zA-Z0-9]/g, '-');
+
+const claudeDir = () => process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude');
+
+const isInside = (child, parent) => {
+  const rel = relative(resolve(parent), resolve(child));
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+};
+
+const readLines = (file) => parseJsonl(readFileSync(file, 'utf8'));
+
+function subagentTranscripts(transcript) {
+  const dir = join(dirname(transcript), basename(transcript, '.jsonl'), 'subagents');
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.jsonl'))
+    .sort()
+    .map((f) => readLines(join(dir, f)));
+}
+
+/** Writes the session's ledger file unless unchanged. Returns true when it wrote. */
+export function updateSession(transcript, projectDir, outDir) {
+  const mainLines = readLines(transcript);
+  const cwd = mainLines.find((l) => l.cwd)?.cwd;
+  if (!cwd || !isInside(cwd, projectDir)) return false;
+  const summary = summarizeSession(mainLines, subagentTranscripts(transcript));
+  if (!summary.sessionId) return false;
+  const file = join(outDir, `${summary.sessionId}.json`);
+  const json = JSON.stringify(summary, null, 2) + '\n';
+  if (existsSync(file) && readFileSync(file, 'utf8') === json) return false;
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(file, json);
+  return true;
+}
+
+/** Every session transcript belonging to the project, including its worktrees. */
+export function projectTranscripts(projectDir) {
+  const root = join(claudeDir(), 'projects');
+  if (!existsSync(root)) return [];
+  const prefix = encodeProjectDir(resolve(projectDir));
+  return readdirSync(root)
+    .filter((d) => d === prefix || d.startsWith(`${prefix}-`))
+    .flatMap((d) =>
+      readdirSync(join(root, d))
+        .filter((f) => f.endsWith('.jsonl'))
+        .map((f) => join(root, d, f)),
+    );
+}
+
+const readStdin = () => {
+  try {
+    return readFileSync(0, 'utf8');
+  } catch {
+    return '';
+  }
+};
+
+function main() {
+  const args = process.argv.slice(2);
+  const flag = (name) => args[args.indexOf(name) + 1];
+  const defaultDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const projectDir = resolve(args.includes('--project-dir') ? flag('--project-dir') : defaultDir);
+  const outDir = join(defaultDir, 'ai-usage', 'sessions');
+
+  if (args.includes('--all')) {
+    const files = projectTranscripts(projectDir);
+    const written = files.filter((f) => updateSession(f, projectDir, outDir)).length;
+    console.log(`ai-usage: ${files.length} transcripts scanned, ${written} sessions written`);
+    return;
+  }
+
+  if (process.stdin.isTTY) {
+    console.error('Usage: node scripts/ai-usage.mjs --all [--project-dir <path>]  (or run as a Claude Code hook)');
+    process.exitCode = 1;
+    return;
+  }
+  try {
+    const { transcript_path: transcript } = JSON.parse(readStdin() || '{}');
+    if (transcript && existsSync(transcript)) updateSession(transcript, projectDir, outDir);
+  } catch (error) {
+    console.error(`ai-usage: skipped (${error.message})`);
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
