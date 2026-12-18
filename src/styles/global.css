@@ -73,8 +73,27 @@ button {
   color: var(--accent);
 }
 
+.cars {
+  transition: opacity 0.5s;
+}
+
 .car {
   position: absolute;
+}
+
+/* The 3D cars, over the ground layer and under the popups. */
+.stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s;
+}
+
+.stage.on {
+  opacity: 1;
 }
 
 .car-amb {
