@@ -2,9 +2,9 @@
   "schema": 2,
   "sessionId": "551729c4-62a6-59c1-ab27-d6422da975c9",
   "startedAt": "2026-12-18T19:01:46.916Z",
-  "endedAt": "2026-12-18T20:49:04.362Z",
-  "wallMinutes": 107.3,
-  "activeMinutes": 81.3,
+  "endedAt": "2026-12-18T20:51:49.398Z",
+  "wallMinutes": 110,
+  "activeMinutes": 84.1,
   "entrypoint": "remote_desktop",
   "claudeCodeVersion": "2.1.352",
   "branches": [
@@ -12,36 +12,37 @@
     "claude/determined-thompson-sd7s8r"
   ],
   "prompts": 12,
-  "requests": 253,
+  "requests": 274,
   "tokens": {
     "main": {
-      "input": 184,
-      "output": 76377,
-      "cacheRead": 15512829,
-      "cacheWrite": 227298
+      "input": 196,
+      "output": 78062,
+      "cacheRead": 16718661,
+      "cacheWrite": 234624
     },
     "subagents": {
-      "input": 331,
-      "output": 186495,
-      "cacheRead": 21565322,
-      "cacheWrite": 799530
+      "input": 364,
+      "output": 197341,
+      "cacheRead": 22991317,
+      "cacheWrite": 899144
     }
   },
-  "subagents": 6,
+  "subagents": 7,
   "toolCalls": {
-    "Agent": 6,
+    "Agent": 7,
     "AskUserQuestion": 3,
-    "Bash": 185,
+    "Bash": 204,
+    "Edit": 2,
     "MCP": 4,
     "Read": 76,
     "SendMessage": 1,
     "SendUserFile": 2,
     "Skill": 2,
-    "SubagentHandback": 6,
+    "SubagentHandback": 8,
     "WrapUp": 3,
     "Write": 2
   },
-  "costUSD": 14.17,
+  "costUSD": 15.44,
   "costSource": "tokens",
   "pricingAsOf": "2026-11-03",
   "unpricedRequests": 0,
