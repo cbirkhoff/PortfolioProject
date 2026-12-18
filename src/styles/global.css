@@ -55,12 +55,20 @@ button {
   pointer-events: none;
 }
 
+.ground {
+  position: absolute;
+  left: 0;
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+
 .hello h1 {
   position: absolute;
-  inset: 80px 0 auto;
+  left: 0;
+  right: 0;
   margin: 0;
   text-align: center;
-  font: 600 88px/100px var(--font-display);
+  font: 600 110px/1.09 var(--font-display);
   letter-spacing: -0.02em;
   color: var(--accent);
 }
@@ -69,15 +77,22 @@ button {
   position: absolute;
 }
 
-.car-shadow {
+.car-amb {
   position: absolute;
-  left: 3px;
-  top: 4px;
-  width: 100%;
-  height: 100%;
-  border-radius: 13px;
-  background: rgba(0, 0, 0, 0.35);
-  filter: blur(3px);
+  inset: -6px -5px -8px;
+  border-radius: 22px;
+  background: rgba(0, 0, 0, 0.32);
+  filter: blur(8px);
+  transform: translate(3px, 6px);
+}
+
+.car-contact {
+  position: absolute;
+  inset: 1px 2px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.55);
+  filter: blur(2px);
+  transform: translate(1px, 2px);
 }
 
 .car svg {
@@ -263,10 +278,6 @@ button {
 }
 
 @media (max-width: 520px) {
-  .hello h1 {
-    top: 36px;
-  }
-
   .btn {
     padding: 6px 10px;
   }
