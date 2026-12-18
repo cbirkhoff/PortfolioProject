@@ -72,7 +72,7 @@ export class LotScene {
   private readonly envTarget;
 
   private view: SceneView | null = null;
-  private size = { w: 0, h: 0 };
+  private size = { w: 0, h: 0, dpr: 0 };
   private swings: Spring[] = [];
   private fades: number[] = [];
   private glows: number[] = [];
@@ -137,10 +137,12 @@ export class LotScene {
   }
 
   resize(w: number, h: number) {
-    if (this.size.w === w && this.size.h === h) return;
-    this.size = { w, h };
+    // The pixel ratio changes on its own when the window moves to another screen.
+    const dpr = Math.min(devicePixelRatio, 2);
+    if (this.size.w === w && this.size.h === h && this.size.dpr === dpr) return;
+    this.size = { w, h, dpr };
     const g = fitCamera(this.camera, w, h);
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
     this.lot.rotation.x = lotTilt(g);
     this.lot.position.set(0, 0, 0);
