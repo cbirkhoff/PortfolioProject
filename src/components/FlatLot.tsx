@@ -1,15 +1,14 @@
 import { Component, type ComponentChildren, type JSX, type TargetedKeyboardEvent, type TargetedPointerEvent } from 'preact';
 import { BEAM, CAR, gridSpots, homeSpot, inBeam, popupSpots, type PopupId } from '../lib/lot';
-import {
-  buildTrack, clamp, createSim, ease, fieldFor, noKeys, readBestLap, resizeSim, snapshot, stepSim,
-  type KeyName, type Keys, type Sim, type Snapshot,
-} from '../lib/race';
+import { newPlayer, newTraffic, noKeys, stepPlayer, stepTraffic, type Car, type KeyName, type Keys, type Player, type Traffic } from '../lib/drive';
 
 const CAR_COLOR = '#8e9297';
-const ROAD_COLOR = '#3a3c3e';
+/** Seconds the grid takes to fade out, and the most its stagger adds; the fade back in and the player's fade-out are quicker. */
+const FADE = { out: 1.6, back: 0.6, stagger: 0.6 };
+const HINT_MS = 5000;
 
 const KEY_MAP: Record<string, KeyName> = {
-  ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down', ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ' ': 'hand',
+  ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down', ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right',
 };
 
 interface Props {
@@ -23,8 +22,9 @@ interface State {
   w: number;
   h: number;
   found: Partial<Record<PopupId, boolean>>;
-  game: Snapshot | null;
-  leaving: Snapshot | null;
+  game: boolean;
+  leaving: boolean;
+  hint: boolean;
   mounted: boolean;
   touch: boolean;
 }
@@ -59,16 +59,19 @@ function CarBody({ color, lamp, beam, style }: { color: string; lamp: string; be
 }
 
 export default class FlatLot extends Component<Props, State> {
-  state: State = { mx: -9999, my: -9999, w: 1440, h: 900, found: {}, game: null, leaving: null, mounted: false, touch: false };
+  state: State = { mx: -9999, my: -9999, w: 1440, h: 900, found: {}, game: false, leaving: false, hint: false, mounted: false, touch: false };
 
   root: HTMLDivElement | null = null;
   motion: MediaQueryList | null = null;
   frame = 0;
   loop = 0;
   leaveTimer = 0;
+  hintTimer = 0;
+  last = 0;
   pending: Partial<State> = {};
   keys: Keys = noKeys();
-  sim: Sim | null = null;
+  player: Player | null = null;
+  traffic: Traffic | null = null;
 
   get reduced() {
     return this.motion?.matches ?? false;
@@ -79,7 +82,11 @@ export default class FlatLot extends Component<Props, State> {
     const r = this.root.getBoundingClientRect();
     const { w, h } = this.state;
     if (!r.width || !r.height || (r.width === w && r.height === h)) return;
-    if (this.sim && this.state.game) resizeSim(this.sim, { w, h }, { w: r.width, h: r.height });
+    // Keep the player at the same relative spot, so a rotated phone does not throw it off screen.
+    if (this.player) {
+      this.player.x *= r.width / w;
+      this.player.y *= r.height / h;
+    }
     this.setState({ w: r.width, h: r.height });
   };
 
@@ -95,10 +102,11 @@ export default class FlatLot extends Component<Props, State> {
     cancelAnimationFrame(this.frame);
     cancelAnimationFrame(this.loop);
     clearTimeout(this.leaveTimer);
+    clearTimeout(this.hintTimer);
   }
 
   move = (e: PointerEv) => {
-    // The track layout depends on `touch`, so it stays fixed from Play until the cars are back.
+    // The touch layout stays fixed from Play until the cars are back.
     if (this.state.game || this.state.leaving) return;
     // A touch switches to touch mode; only a mouse that really moved switches back, since browsers
     // also send zero-movement mouse events (after a layout change, for example) on touch screens.
@@ -131,14 +139,18 @@ export default class FlatLot extends Component<Props, State> {
 
   startGame = () => {
     clearTimeout(this.leaveTimer);
+    clearTimeout(this.hintTimer);
     cancelAnimationFrame(this.loop);
     cancelAnimationFrame(this.frame);
     this.frame = 0;
-    const { w, h, touch } = this.state;
-    const now = performance.now();
+    const { w, h } = this.state;
+    const home = homeSpot(w, h);
     this.keys = noKeys();
-    this.sim = createSim(w, h, fieldFor(touch), now, readBestLap(), this.reduced);
-    this.setState({ found: {}, leaving: null, game: snapshot(this.sim, now) });
+    this.player = newPlayer(home.x, home.front + CAR.h / 2);
+    this.traffic = newTraffic(Math.random);
+    this.last = performance.now();
+    this.setState({ found: {}, leaving: false, game: true, hint: true });
+    this.hintTimer = window.setTimeout(() => this.setState({ hint: false }), HINT_MS);
     this.root?.focus({ preventScroll: true });
     this.loop = requestAnimationFrame(this.tick);
   };
@@ -146,30 +158,36 @@ export default class FlatLot extends Component<Props, State> {
   exitGame = () => {
     cancelAnimationFrame(this.loop);
     clearTimeout(this.leaveTimer);
+    clearTimeout(this.hintTimer);
     this.keys = noKeys();
-    this.sim = null;
-    this.setState({ game: null, leaving: this.state.game, mx: -9999, my: -9999, found: {} }, () =>
+    this.setState({ game: false, leaving: true, hint: false, mx: -9999, my: -9999, found: {} }, () =>
       this.root?.querySelector<HTMLButtonElement>('.play')?.focus({ preventScroll: true }),
     );
-    this.leaveTimer = window.setTimeout(() => this.setState({ leaving: null }), 1500);
+    this.leaveTimer = window.setTimeout(() => {
+      this.player = this.traffic = null;
+      this.setState({ leaving: false });
+    }, this.reduced ? 0 : (FADE.back + FADE.stagger) * 1000 + 100);
   };
 
   tick = (now: number) => {
-    const s = this.sim;
-    if (!s || !this.state.game) return;
-    stepSim(s, this.keys, now, this.state.w, this.state.h);
-    this.setState({ game: snapshot(s, now) });
+    const { player, traffic } = this;
+    if (!player || !traffic || !this.state.game) return;
+    // The first frame's timestamp can predate the click that started the loop.
+    const dt = Math.max(0, Math.min(3, (now - this.last) / (1000 / 60)));
+    this.last = now;
+    stepPlayer(player, this.keys, dt, this.state.w, this.state.h, traffic.cars);
+    stepTraffic(traffic, player, this.state.w, this.state.h, dt, Math.random);
+    this.forceUpdate();
     this.loop = requestAnimationFrame(this.tick);
   };
 
   keyDown = (e: KeyEv) => {
-    const g = this.state.game;
-    if (!g) return;
+    if (!this.state.game) return;
     if (e.key === 'Escape') return this.exitGame();
     const k = KEY_MAP[e.key] ?? KEY_MAP[e.key.toLowerCase()];
     if (!k || e.metaKey || e.ctrlKey || e.altKey) return;
     e.preventDefault();
-    if (g.phase === 'race') this.keys[k] = true;
+    this.keys[k] = true;
   };
 
   keyUp = (e: KeyEv) => {
@@ -177,7 +195,8 @@ export default class FlatLot extends Component<Props, State> {
     if (k) this.keys[k] = false;
   };
 
-  blur = () => {
+  /** Focus leaving the lot or anything in it (the Exit button, another window) would swallow the key-up. */
+  release = () => {
     this.keys = noKeys();
   };
 
@@ -211,10 +230,8 @@ export default class FlatLot extends Component<Props, State> {
     );
   }
 
-  render({ card }: Props, { mx, my, w, h, found, game, leaving, mounted, touch }: State) {
-    const lapSec = (v: number) => `${v.toFixed(1)}s`;
-    const scene = game ?? leaving;
-    const racing = !!game && game.phase === 'race';
+  render({ card }: Props, { mx, my, w, h, found, game, leaving, hint, mounted, touch }: State) {
+    const scene = game || leaving;
     const reduced = this.reduced;
     const popups = mounted ? popupSpots(w, h, touch) : [];
     const shown = (id: PopupId) => !scene && (touch || !!found[id]);
@@ -235,7 +252,6 @@ export default class FlatLot extends Component<Props, State> {
         const lit = !scene && (litSpots.has(spot) || inBeam(spot, mx, my));
 
         let tx = 0, rot = 0;
-        let transition = 'transform .45s cubic-bezier(.2,.8,.2,1)';
         const d = Math.hypot(mx - x, my - (front + CAR.h / 2));
         if (!scene && !touch && !reduced && !lit && d < 75) {
           const push = 1 - d / 75;
@@ -244,19 +260,11 @@ export default class FlatLot extends Component<Props, State> {
           rot = side * push * 10;
         }
 
-        // Everyone but the home car peels off toward the nearer edge, nearest first, and returns the same way.
-        if (scene && !isHome) {
-          const delay = Math.min(0.5, (Math.hypot(x - home.x, front - home.front) / reach) * 0.5).toFixed(2);
-          transition = `transform .7s ${game ? 'ease-in' : 'ease-out'} ${delay}s`;
-          if (game) {
-            rot = x < w / 2 ? -14 : 14;
-            // Half the rotated car's width plus room for its shadow, so it ends fully off-screen.
-            const r = (Math.abs(rot) * Math.PI) / 180;
-            const clear = (CAR.w / 2) * Math.cos(r) + (CAR.h / 2) * Math.sin(r) + 16;
-            tx = rot < 0 ? -(x + clear) : w - x + clear;
-          }
-        }
-        const fade = isHome ? `opacity: ${game ? 0 : 1}; transition: ${transition}, opacity ${game ? '0s' : leaving ? '.5s .5s' : '.5s'};` : `transition: ${transition};`;
+        // The grid fades out with a stagger by distance from the home car, which the player takes over, and back in the same way.
+        const delay = isHome ? 0 : (Math.hypot(x - home.x, front - home.front) / reach) * FADE.stagger;
+        const fade = game
+          ? isHome ? 'opacity 0s' : `opacity ${FADE.out}s ease-in-out ${delay.toFixed(2)}s`
+          : `opacity ${FADE.back}s ease ${delay.toFixed(2)}s`;
 
         if (lit) {
           beams.push(<div aria-hidden="true" style={beamStyle(x - BEAM.w / 2, '', front - BEAM.h + 6)} />);
@@ -267,63 +275,25 @@ export default class FlatLot extends Component<Props, State> {
           <CarBody
             color={CAR_COLOR}
             lamp={lit ? '#fff6d8' : '#c3c6ca'}
-            style={`left: ${x - CAR.w / 2}px; top: ${front}px; width: ${CAR.w}px; height: ${CAR.h}px; transform: translateX(${tx}px) rotate(${rot}deg); ${fade}`}
+            style={`left: ${x - CAR.w / 2}px; top: ${front}px; width: ${CAR.w}px; height: ${CAR.h}px; opacity: ${game ? 0 : 1}; transform: translateX(${tx}px) rotate(${rot}deg); transition: transform .45s cubic-bezier(.2,.8,.2,1), ${fade};`}
           />,
         );
       }
     }
 
-    const carAt = (x: number, y: number, rad: number, z: number, extra = '') =>
-      `left: ${x - CAR.w / 2}px; top: ${y - CAR.h / 2}px; width: ${CAR.w}px; height: ${CAR.h}px; transform: rotate(${(rad * 180) / Math.PI}deg); z-index: ${z}; ${extra}`;
+    const carAt = (c: Car, z: number) =>
+      `left: 0; top: 0; width: ${CAR.w}px; height: ${CAR.h}px; transform: translate(${(c.x - CAR.w / 2).toFixed(1)}px, ${(c.y - CAR.h / 2).toFixed(1)}px) rotate(${c.a}rad); z-index: ${z}; opacity: ${game ? 1 : 0}; transition: ${game ? 'none' : `opacity ${FADE.back}s`};`;
 
-    let road: JSX.Element | null = null;
-    let objects: JSX.Element | null = null;
-    if (scene) {
-      const track = buildTrack(w, h, fieldFor(touch));
-      const t = scene.phase === 'intro' ? scene.t : 9;
-      const paint = ease(clamp((t - 0.4) / 0.9));
-      const dash = Math.ceil(track.length);
-      road = (
-        <div aria-hidden="true" class="layer" style={`opacity: ${game ? 1 : 0}; transition: opacity .6s;`}>
-          <svg width="100%" height="100%" style="position: absolute; inset: 0; display: block;">
-            <path
-              d={track.roadD}
-              fill="none"
-              stroke-linejoin="round"
-              style={`stroke: ${ROAD_COLOR}; stroke-width: ${track.roadW}; stroke-dasharray: ${dash} ${dash}; stroke-dashoffset: ${((1 - paint) * dash).toFixed(1)};`}
-            />
-            <g opacity={clamp((t - 1.3) / 0.3).toFixed(2)} fill="none" stroke="#e8e4d6" stroke-linejoin="round">
-              <path d={track.edgeLeftD} stroke-width="2.5" opacity=".8" />
-              <path d={track.edgeRightD} stroke-width="2.5" opacity=".8" />
-              <path d={track.roadD} stroke-width="3" stroke-dasharray="18 16" opacity=".6" />
-              <g transform={track.startTransform} stroke="none">
-                <path d={track.startLightD} fill="#f0eee4" />
-                <path d={track.startDarkD} fill="#2b2d2f" />
-              </g>
-            </g>
-            <path d={scene.skid} fill="none" stroke="rgba(18,19,20,.32)" stroke-width="4" stroke-linecap="round" />
-          </svg>
-        </div>
-      );
-      objects = (
-        <div aria-hidden="true" class="layer" style={`z-index: 2; opacity: ${game ? 1 : 0}; transition: opacity .6s;`}>
-          {scene.cones.map((c) => (
-            <div
-              style={`position: absolute; left: ${c.x - 9}px; top: ${c.y - 9}px; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle, #f3c9a2 0 18%, #d9874a 19% 55%, #b9703c 56% 100%); box-shadow: 0 2px 4px rgba(0,0,0,.35); opacity: ${(c.alpha * scene.fade).toFixed(2)}; transform: rotate(${c.spin}deg);`}
-            />
+    const { player, traffic } = this;
+    const road =
+      scene && player && traffic ? (
+        <div aria-hidden="true" class="layer">
+          {traffic.cars.map((c) => (
+            <CarBody color={CAR_COLOR} lamp="#c3c6ca" style={carAt(c, 1)} />
           ))}
-          {scene.traffic.map((v) => (
-            <CarBody color={CAR_COLOR} lamp="#c3c6ca" style={carAt(v.x, v.y, v.a, 1, `opacity: ${scene.fade.toFixed(2)};`)} />
-          ))}
-          <CarBody
-            color={scene.flash ? '#b9605a' : CAR_COLOR}
-            lamp="#fff6d8"
-            beam={beamStyle((CAR.w - BEAM.w) / 2, '94%')}
-            style={carAt(scene.x, scene.y, scene.a, 2)}
-          />
+          <CarBody color={CAR_COLOR} lamp="#fff6d8" beam={beamStyle((CAR.w - BEAM.w) / 2, '94%')} style={carAt(player, 2)} />
         </div>
-      );
-    }
+      ) : null;
 
     const mask = touch && !scene ? 'none' : masks.length ? masks.join(', ') : 'linear-gradient(transparent, transparent)';
     // Anchored by the bottom edge so a card taller than expected grows upward, never into its car.
@@ -331,7 +301,7 @@ export default class FlatLot extends Component<Props, State> {
       const p = popups.find((q) => q.id === id)!;
       return `left: ${p.rect.left}px; bottom: ${h - p.rect.bottom}px; width: ${p.w}px; min-height: ${p.h}px;`;
     };
-    const inert = !!game;
+    const inert = game;
 
     return (
       <div
@@ -339,13 +309,13 @@ export default class FlatLot extends Component<Props, State> {
         class="lot"
         tabIndex={-1}
         role={game ? 'application' : undefined}
-        aria-label={game ? 'Driving game. Arrow keys or WASD to drive, Space to drift, Escape to exit.' : undefined}
+        aria-label={game ? 'Free driving. Arrow keys or WASD to drive, Escape to exit.' : undefined}
         onPointerMove={this.move}
         onPointerDown={this.move}
         onPointerLeave={this.leave}
         onKeyDown={this.keyDown}
         onKeyUp={this.keyUp}
-        onBlur={this.blur}
+        onFocusOut={this.release}
         style={`cursor: ${game || touch ? 'default' : 'crosshair'}; touch-action: ${game ? 'none' : 'manipulation'};`}
       >
         {beams}
@@ -354,11 +324,9 @@ export default class FlatLot extends Component<Props, State> {
           <h1>Hello</h1>
         </div>
 
-        {road}
-
         <div aria-hidden="true">{cars}</div>
 
-        {objects}
+        {road}
 
         {mounted && (
           <>
@@ -382,7 +350,7 @@ export default class FlatLot extends Component<Props, State> {
               class={`popup play${shown('play') ? ' shown' : ''}`}
               style={popupStyle('play')}
               onClick={this.startGame}
-              aria-label="Play the driving game"
+              aria-label="Drive around the lot"
               inert={inert}
             >
               <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
@@ -392,37 +360,22 @@ export default class FlatLot extends Component<Props, State> {
           </>
         )}
 
-        {racing && (
+        {game && (
           <>
-            <div class="hud">
-              <strong class="lap">Lap {game.lap}</strong>
-              <strong class="clock">{lapSec(game.lapTime)}</strong>
-              <span class="dim">Best {game.best != null ? lapSec(game.best) : '—'}</span>
-              <span class="dim">
-                Score <strong style="color: var(--text);">{game.score}</strong>
-              </span>
-              <button type="button" class="btn" onClick={this.exitGame}>Exit</button>
-            </div>
-            <div class="notes">
-              {game.toast && <div class="toast">{game.toast}</div>}
-              {game.combo > 0 && <div class="drift">+{game.combo} drift</div>}
-              {!touch && <div class="hint" style={`opacity: ${game.raceTime < 5 ? 1 : 0};`}>Arrows or WASD to drive · Space to drift · Esc to exit</div>}
-            </div>
+            <button type="button" class="btn exit" onClick={this.exitGame}>Exit</button>
+            <div class="hint" style={`opacity: ${hint ? 1 : 0};`}>{touch ? 'Use the buttons to drive' : 'Arrows or WASD to drive · Esc to exit'}</div>
           </>
         )}
 
-        {racing && touch && (
+        {game && touch && (
           <>
             <div class="pad pad-left">
               {this.pad('left', 'Steer left', '', <svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" /></svg>)}
               {this.pad('right', 'Steer right', '', <svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8" /></svg>)}
             </div>
             <div class="pad pad-right">
-              {this.pad('hand', 'Drift', 'drift-btn', 'Drift')}
-              <div class="pad-row">
-                {this.pad('down', 'Brake', '', 'Brake')}
-                {this.pad('up', 'Gas', 'gas', 'Gas')}
-              </div>
+              {this.pad('down', 'Brake', '', 'Brake')}
+              {this.pad('up', 'Gas', 'gas', 'Gas')}
             </div>
           </>
         )}
