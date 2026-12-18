@@ -236,6 +236,7 @@ export class LotScene {
     const since = this.clock - this.toggled;
     const n = Math.min(parked.length, PARKED_MAX);
     let busy = false;
+    let drawn = 0;
 
     if (this.swings.length !== n) {
       this.swings = Array.from({ length: n }, () => ({ x: 0, v: 0 }));
@@ -260,11 +261,13 @@ export class LotScene {
       const glow = (this.glows[i] = reduced ? +car.lit : approach(this.glows[i]!, +car.lit, dt * GLOW_RATE));
       if (glow !== +car.lit) busy = true;
 
+      // A car that has faded out is left out of the draw altogether.
+      if (this.fades[i] === 0) continue;
       const pose = swungPose(car.x, car.front, swing.x);
       const at = toLot(g, pose.x, pose.y);
-      this.parked.set(i, at.x, at.z, pose.a, ease(this.fades[i]!), glow);
+      this.parked.set(drawn++, at.x, at.z, pose.a, ease(this.fades[i]!), glow);
     }
-    this.parked.commit(n);
+    this.parked.commit(drawn);
 
     // The player and traffic appear at once with the game and fade out together once it ends.
     this.shown = reduced || game ? +game : approach(this.shown, 0, dt / FADE.back);
