@@ -1,9 +1,10 @@
 - id: maze-game
   title: Maze Game (OpenGL)
-  tagline: Procedural 3D mazes with first-person navigation, fog and torch lighting.
+  tagline: A 3D maze you explore in first person, lit by fog and a handheld torch.
   description: >-
-    A procedurally generated 3D maze game with first-person navigation, real-time
-    lighting, and dynamic level scaling, built with PyOpenGL and Pygame.
+    A 3D maze game played from a first-person view. Every maze is built fresh and
+    always has a way out, the mazes grow larger as you progress, and fog and a
+    handheld torch set the mood. Made in Python with OpenGL.
   tech: [Python, PyOpenGL, Pygame, GLSL, Algorithms]
   details:
     - Procedurally generated solvable 3D mazes using an Iterative Randomized Prim's Algorithm with dynamic level scaling.
