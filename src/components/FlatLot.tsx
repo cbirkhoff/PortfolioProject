@@ -5,7 +5,7 @@ import { newPlayer, newTraffic, noKeys, stepPlayer, stepTraffic, type Car, type 
 /** Seconds the grid takes to fade out, and the most its stagger adds; the fade back in and the player's fade-out are quicker. */
 const FADE = { out: 1.6, back: 0.6, stagger: 0.6 };
 const HINT_MS = 5000;
-/** Cars within this many plane px of the cursor swing aside, up to `deg` degrees. */
+/** Cars within this many plane px of the cursor swing aside, up to `deg` degrees; the side eases through zero across the car's middle half-width. */
 const SWING = { reach: 90, deg: 38 };
 const smoothstep = (t: number) => t * t * (3 - 2 * t);
 
@@ -313,7 +313,7 @@ export default class FlatLot extends Component<Props, State> {
         let rot = 0;
         const d = Math.hypot(px - x, py - (front + CAR.h / 2));
         if (!scene && !touch && !reduced && !lit && d < SWING.reach) {
-          rot = (px > x ? -1 : 1) * SWING.deg * smoothstep(Math.min(1, 1.15 - d / SWING.reach));
+          rot = -Math.max(-1, Math.min(1, (px - x) / (CAR.w / 2))) * SWING.deg * smoothstep(Math.min(1, 1.15 - d / SWING.reach));
         }
         const swing = rot === 0 ? 'transform .7s cubic-bezier(.34,1.56,.64,1)' : 'transform .32s cubic-bezier(.2,.8,.2,1)';
 
