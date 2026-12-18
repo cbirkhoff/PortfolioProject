@@ -6,7 +6,7 @@ import type { LotScene, SceneView } from '../lib/scene/LotScene';
 import { beamStyle, CarBody, CarDefs } from './FlatCars';
 
 const HINT_MS = 5000;
-/** Seconds the canvas takes to fade in over the 2D cars. */
+/** Milliseconds the canvas takes to fade in over the 2D cars. */
 const CROSSFADE_MS = 500;
 
 const KEY_MAP: Record<string, KeyName> = {
