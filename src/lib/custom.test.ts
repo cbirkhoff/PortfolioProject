@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anyCustomised, clearCustoms, customOf, KEY, loadCustoms, saveCustoms, type Store } from './custom';
+import { anyCustomised, clearCustoms, customOf, KEY, loadCustoms, saveCustoms, withSaved, type Store } from './custom';
 
 const cells = [0, 1].flatMap((row) => [0, 1, 2].map((col) => ({ row, col })));
 
@@ -48,6 +48,15 @@ describe('custom lot storage', () => {
     const store = memory(JSON.stringify({ '9:9': { q: 1 } }));
     saveCustoms({ '0:0': { turns: 1, paint: null } }, cells, store);
     expect(JSON.parse(store.data.get(KEY)!)).toEqual({ '9:9': { q: 1 }, '0:0': { q: 1 } });
+  });
+
+  it('picks up what was stored for the cars a grown grid adds, keeping what the page already holds', () => {
+    const store = memory(JSON.stringify({ '0:0': { q: 2 }, '9:9': { q: 1, c: 'red' } }));
+    const grown = [...cells, { row: 9, col: 9 }];
+    const customs = withSaved({ '0:0': { turns: 5, paint: null } }, grown, store);
+    expect(customs).toEqual({ '0:0': { turns: 5, paint: null }, '9:9': { turns: 1, paint: 'red' } });
+    saveCustoms(customs, grown, store);
+    expect(JSON.parse(store.data.get(KEY)!)).toEqual({ '0:0': { q: 1 }, '9:9': { q: 1, c: 'red' } });
   });
 
   it('survives corrupt JSON and storage that throws', () => {

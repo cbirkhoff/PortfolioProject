@@ -1,7 +1,7 @@
 import { Component, type ComponentChildren, type JSX, type TargetedKeyboardEvent, type TargetedMouseEvent, type TargetedPointerEvent } from 'preact';
 import { BEAM, beamOf, CAR, ground, gridSpots, hitsCar, inBeam, isNarrow, popupSpots, restPose, type Pose, type PopupId, type Spot } from '../lib/lot';
 import { newSim, noKeys, stepSim, type KeyName, type Keys, type Sim, type World } from '../lib/drive';
-import { anyCustomised, cellKey, clearCustoms, customOf, loadCustoms, saveCustoms, type Custom, type Customs } from '../lib/custom';
+import { anyCustomised, cellKey, clearCustoms, customOf, loadCustoms, saveCustoms, withSaved, type Custom, type Customs } from '../lib/custom';
 import { driveWorld, FADE, parkedCars, type ParkedCar } from '../lib/parked';
 import type { LotScene, SceneView } from '../lib/scene/LotScene';
 import { beamStyle, CarBody, CarDefs } from './FlatCars';
@@ -122,7 +122,9 @@ export default class FlatLot extends Component<Props, State> {
       this.sim.skids.clear();
       this.buildWorld(r.width, r.height);
     }
-    this.setState({ w: r.width, h: r.height });
+    // A bigger grid has cars the lot has not loaded yet; without them, the next save would drop what was stored for them.
+    const cells = gridSpots(ground(r.width, r.height));
+    this.setState(({ customs }) => ({ w: r.width, h: r.height, customs: withSaved(customs, cells) }));
   };
 
   componentDidMount() {

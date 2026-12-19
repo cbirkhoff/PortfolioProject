@@ -58,6 +58,12 @@ export function loadCustoms(cells: readonly Cell[], store: Store | null = browse
   return customs;
 }
 
+/** `customs` with the saved customisations of any of `cells` it does not yet hold, for when the grid changes size. */
+export const withSaved = (customs: Customs, cells: readonly Cell[], store: Store | null = browserStore()): Customs => ({
+  ...loadCustoms(cells, store),
+  ...customs,
+});
+
 /** Writes the customisations of this grid, leaving the entries of other grid sizes as they were. */
 export function saveCustoms(customs: Customs, cells: readonly Cell[], store: Store | null = browserStore()) {
   const keep = read(store);
