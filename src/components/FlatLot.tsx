@@ -5,6 +5,7 @@ import { anyCustomised, cellKey, clearCustoms, customOf, loadCustoms, saveCustom
 import { driveWorld, FADE, parkedCars, type ParkedCar } from '../lib/parked';
 import type { LotScene, SceneView } from '../lib/scene/LotScene';
 import { beamStyle, CarBody, CarDefs } from './FlatCars';
+import { togglePaint } from '../lib/paint';
 import PaintPopover from './PaintPopover';
 
 const HINT_MS = 5000;
@@ -262,7 +263,7 @@ export default class FlatLot extends Component<Props, State> {
   resetLot = () => {
     clearCustoms();
     this.setState(({ customs }) => ({
-      customs: Object.fromEntries(Object.entries(customs).map(([key, { turns }]) => [key, { turns: Math.ceil(turns / 4) * 4, paint: null }])),
+      customs: Object.fromEntries(Object.entries(customs).map(([key, { turns }]) => [key, { turns: Math.ceil(turns / 4) * 4, paint: [] }])),
       picker: null,
     }));
     this.root?.focus({ preventScroll: true });
@@ -319,7 +320,7 @@ export default class FlatLot extends Component<Props, State> {
     this.buildWorld(w, h);
     const home = this.parkedAt(ground(w, h)).find((c) => c.home)!;
     this.keys = noKeys();
-    this.sim = newSim({ x: home.x, y: home.y, a: home.a }, home.paint, Math.random);
+    this.sim = newSim({ x: home.x, y: home.y, a: home.a }, home.paint[0] ?? null, Math.random);
     this.last = performance.now();
     this.setState({ found: {}, held: null, leaving: false, game: true, hint: true, picker: null });
     this.hintTimer = window.setTimeout(() => this.setState({ hint: false }), HINT_MS);
@@ -459,9 +460,9 @@ export default class FlatLot extends Component<Props, State> {
       three === 'off' && scene && sim ? (
         <div aria-hidden="true" class="layer">
           {sim.traffic.map((c) => (
-            <CarBody lamp="#c3c6ca" paint={c.paint} style={carAt(c, 1)} />
+            <CarBody lamp="#c3c6ca" paint={[c.paint]} style={carAt(c, 1)} />
           ))}
-          <CarBody lamp="#fff6d8" paint={sim.player.paint} beam={beamStyle(`left: ${(CAR.w - BEAM.w) / 2}px; bottom: 94%;`)} style={carAt(sim.player, 2)} />
+          <CarBody lamp="#fff6d8" paint={sim.player.paint ? [sim.player.paint] : []} beam={beamStyle(`left: ${(CAR.w - BEAM.w) / 2}px; bottom: 94%;`)} style={carAt(sim.player, 2)} />
         </div>
       ) : null;
 
@@ -557,12 +558,9 @@ export default class FlatLot extends Component<Props, State> {
             y={picker.y}
             bounds={{ w, h }}
             current={customOf(customs, picker.spot).paint}
-            onPick={(paint) => {
-              this.change(picker.spot, (car) => ({ ...car, paint }));
-              this.closePicker(true);
-            }}
+            onPick={(id) => this.change(picker.spot, (car) => ({ ...car, paint: togglePaint(car.paint, id) }))}
             onReset={() => {
-              this.change(picker.spot, ({ turns }) => ({ turns: Math.ceil(turns / 4) * 4, paint: null }));
+              this.change(picker.spot, ({ turns }) => ({ turns: Math.ceil(turns / 4) * 4, paint: [] }));
               this.closePicker(true);
             }}
             onClose={this.closePicker}

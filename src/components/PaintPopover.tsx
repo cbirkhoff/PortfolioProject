@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type { TargetedKeyboardEvent } from 'preact';
-import { DEFAULT_PAINT, PAINTS, tone, type PaintId } from '../lib/paint';
+import { PAINTS, tone, type PaintId, type Paints } from '../lib/paint';
 
 const SIZE = { w: 188, h: 142, margin: 8, offset: 40 };
 const COLUMNS = 4;
@@ -10,8 +10,10 @@ interface Props {
   x: number;
   y: number;
   bounds: { w: number; h: number };
-  current: PaintId | null;
-  onPick: (paint: PaintId | null) => void;
+  /** The paints on the car, in the order they were added. */
+  current: Paints;
+  /** Adds the paint to the car, or takes it off if it is already there. */
+  onPick: (paint: PaintId) => void;
   onReset: () => void;
   /** `refocus` is set when the keyboard closed it, so focus should go back to the lot. */
   onClose: (refocus: boolean) => void;
@@ -47,7 +49,7 @@ export default function PaintPopover({ x, y, bounds, current, onPick, onReset, o
       if (!box.current?.contains(e.target as Node)) onClose(false);
     };
     const close = () => onClose(false);
-    buttons()[Math.max(0, PAINTS.findIndex((p) => p.id === (current ?? DEFAULT_PAINT)))]?.focus({ preventScroll: true });
+    buttons()[Math.max(0, PAINTS.findIndex((p) => p.id === current[0]))]?.focus({ preventScroll: true });
     window.addEventListener('pointerdown', away, true);
     window.addEventListener('resize', close);
     window.addEventListener('scroll', close, true);
@@ -92,16 +94,21 @@ export default function PaintPopover({ x, y, bounds, current, onPick, onReset, o
       onKeyDown={keyDown}
     >
       <div class="swatches">
-        {PAINTS.map(({ id, name, hex }) => (
-          <button
-            type="button"
-            class="swatch"
-            aria-label={name}
-            aria-pressed={(current ?? DEFAULT_PAINT) === id}
-            style={`background: linear-gradient(135deg, ${tone(hex, 1.55)}, ${hex} 55%, ${tone(hex, 0.7)});`}
-            onClick={() => onPick(id === DEFAULT_PAINT ? null : id)}
-          />
-        ))}
+        {PAINTS.map(({ id, name, hex }) => {
+          const place = current.indexOf(id);
+          return (
+            <button
+              type="button"
+              class="swatch"
+              aria-label={place < 0 ? name : `${name}, colour ${place + 1}`}
+              aria-pressed={place >= 0}
+              style={`background: linear-gradient(135deg, ${tone(hex, 1.55)}, ${hex} 55%, ${tone(hex, 0.7)});`}
+              onClick={() => onPick(id)}
+            >
+              {place >= 0 && <span class="swatch-order" aria-hidden="true">{place + 1}</span>}
+            </button>
+          );
+        })}
       </div>
       <button type="button" class="reset-car" aria-label="Reset this car" onClick={onReset}>
         Reset
