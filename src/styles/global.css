@@ -202,7 +202,6 @@ button {
 
 .play.shown:hover,
 .play:focus-visible {
-  transform: scale(1.08);
   background: var(--accent);
 }
 

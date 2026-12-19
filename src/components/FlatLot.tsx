@@ -9,7 +9,7 @@ import PaintPopover from './PaintPopover';
 
 const HINT_MS = 5000;
 /** Milliseconds the canvas takes to fade in over the 2D cars. */
-const CROSSFADE_MS = 500;
+const CROSSFADE_MS = 300;
 /** Seconds a quarter turn and a swing take in the 2D lot, matching where the 3D springs settle; the 3D lot uses springs. */
 const TURN_S = 0.3;
 const SWING_OUT_S = 0.17;
