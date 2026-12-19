@@ -167,7 +167,8 @@ export function createCarParts(): CarParts {
   return {
     paint: {
       geometry: merged([body.paint, cabin.paint, ...mirrors]),
-      material: new MeshPhysicalMaterial({ color: 0x70757b, metalness: 0.85, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.12 }),
+      // White, so that the colour each instance carries is the paint.
+      material: new MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.85, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.12 }),
     },
     glass: {
       geometry: merged([cabin.glass]),

@@ -19,12 +19,14 @@ import {
   WebGLRenderer,
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { ground, swungPose } from '../lot';
+import { ground, swungPose, type Pose } from '../lot';
 import { FADE, type ParkedCar } from '../parked';
-import type { Car } from '../drive';
+import type { PaintId } from '../paint';
+import type { SkidTrail } from '../skids';
 import { createCarParts, disposeCarParts } from './car';
 import { fitCamera, lotTilt, toLot } from './camera';
 import { CarFleet } from './fleet';
+import { SkidMarks } from './skidmarks';
 import { stepSpring, type Spring, type SpringTune } from './spring';
 
 /** What the shell wants drawn; the scene owns every animation between two views. */
@@ -32,15 +34,22 @@ export interface SceneView {
   w: number;
   h: number;
   parked: readonly ParkedCar[];
-  /** Free driving: the grid fades out and the player and traffic are shown. */
+  /** Free driving: the home car gives way to the player and the traffic. */
   game: boolean;
-  player: Car | null;
-  traffic: readonly Car[];
+  player: Driven | null;
+  traffic: readonly Driven[];
+  /** The tyre marks of the game and the simulation time they are aged by. */
+  skids: SkidTrail | null;
+  time: number;
   reduced: boolean;
 }
 
-/** Swinging out is quick and settled; coming back is softer and overshoots, like the 2D springs. */
+/** A car that is being driven rather than parked. */
+export type Driven = Pose & { paint: PaintId | null };
+
+/** Swinging out is quick and settled; coming back is softer and overshoots, like the 2D springs. A quarter turn overshoots a little too. */
 const SWING: Record<'out' | 'back', SpringTune> = { out: { omega: 20, zeta: 1 }, back: { omega: 11, zeta: 0.42 } };
+const TURN: SpringTune = { omega: 13, zeta: 0.55 };
 const GLOW_RATE = 14;
 const PARKED_MAX = 600;
 const DYNAMIC_MAX = 8;
@@ -63,6 +72,7 @@ export class LotScene {
   private readonly camera = new PerspectiveCamera();
   private readonly lot = new Group();
   private readonly parts = createCarParts();
+  private readonly skids = new SkidMarks();
   private readonly parked: CarFleet;
   private readonly dynamic: CarFleet;
   private readonly floor: Mesh;
@@ -74,11 +84,12 @@ export class LotScene {
   private view: SceneView | null = null;
   private size = { w: 0, h: 0, dpr: 0 };
   private swings: Spring[] = [];
-  private fades: number[] = [];
+  /** In quarter turns. */
+  private turns: Spring[] = [];
+  /** How far the home car has faded in. */
+  private homeFade = 1;
   private glows: number[] = [];
   private shown = 1;
-  private toggled = 0;
-  private clock = 0;
   private last = 0;
   private frame = 0;
   private animating = false;
@@ -128,7 +139,7 @@ export class LotScene {
     this.slots = Array.from({ length: SPOTS }, () => ({ light: spot(), car: -1, level: 0 }));
     this.playerLight = spot();
 
-    this.lot.add(this.floor, this.parked.group, this.dynamic.group, key, key.target);
+    this.lot.add(this.floor, this.skids.mesh, this.parked.group, this.dynamic.group, key, key.target);
 
     this.ready = new Promise<void>((resolve) => {
       this.firstDraw = resolve;
@@ -156,7 +167,6 @@ export class LotScene {
     this.view = view;
     this.resize(view.w, view.h);
     if (!was || was.game !== view.game) {
-      this.toggled = this.clock;
       if (view.game && !this.animating) this.last = 0;
       if (view.game) this.shown = 1;
     }
@@ -171,6 +181,7 @@ export class LotScene {
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.parked.dispose();
     this.dynamic.dispose();
+    this.skids.dispose();
     disposeCarParts(this.parts);
     this.floor.geometry.dispose();
     (this.floor.material as ShadowMaterial).dispose();
@@ -228,7 +239,6 @@ export class LotScene {
     if (!view || document.hidden || renderer.getContext().isContextLost()) return;
     const dt = this.last ? Math.min(0.1, Math.max(0, (now - this.last) / 1000)) : 0;
     this.last = now;
-    this.clock += dt;
     this.animating = this.step(view, dt);
     renderer.shadowMap.needsUpdate = true;
     renderer.render(this.scene, this.camera);
@@ -239,51 +249,56 @@ export class LotScene {
   private step(view: SceneView, dt: number): boolean {
     const { parked, reduced, game } = view;
     const g = ground(view.w, view.h);
-    const since = this.clock - this.toggled;
     const n = Math.min(parked.length, PARKED_MAX);
     let busy = false;
     let drawn = 0;
 
     if (this.swings.length !== n) {
       this.swings = Array.from({ length: n }, () => ({ x: 0, v: 0 }));
-      this.fades = new Array<number>(n).fill(game ? 0 : 1);
+      this.turns = parked.slice(0, n).map((c) => ({ x: c.turns, v: 0 }));
       this.glows = new Array<number>(n).fill(0);
     }
+
+    // The car the player takes over is gone the moment a game starts and fades back in when it ends.
+    const to = game ? 0 : 1;
+    this.homeFade = game || reduced ? to : approach(this.homeFade, to, dt / FADE);
+    if (this.homeFade !== to) busy = true;
 
     for (let i = 0; i < n; i++) {
       const car = parked[i]!;
       const swing = this.swings[i]!;
+      const turn = this.turns[i]!;
       if (reduced) {
         swing.x = car.rot;
         swing.v = 0;
-      } else if (!stepSpring(swing, car.rot, dt, car.rot === 0 ? SWING.back : SWING.out)) busy = true;
-
-      const to = game ? 0 : 1;
-      const fade = this.fades[i]!;
-      if (reduced || (game && car.home)) this.fades[i] = to;
-      else if (since >= car.delay) this.fades[i] = approach(fade, to, dt / (game ? FADE.out : FADE.back));
-      if (this.fades[i] !== to) busy = true;
+        turn.x = car.turns;
+        turn.v = 0;
+      } else {
+        if (!stepSpring(swing, car.rot, dt, car.rot === 0 ? SWING.back : SWING.out)) busy = true;
+        if (!stepSpring(turn, car.turns, dt, TURN)) busy = true;
+      }
 
       const glow = (this.glows[i] = reduced ? +car.lit : approach(this.glows[i]!, +car.lit, dt * GLOW_RATE));
       if (glow !== +car.lit) busy = true;
 
-      // A car that has faded out is left out of the draw altogether.
-      if (this.fades[i] === 0) continue;
-      const pose = swungPose(car.x, car.front, swing.x);
+      const fade = car.home ? this.homeFade : 1;
+      if (fade === 0) continue;
+      const pose = swungPose({ x: car.x, y: car.y, a: (turn.x * Math.PI) / 2 }, swing.x);
       const at = toLot(g, pose.x, pose.y);
-      this.parked.set(drawn++, at.x, at.z, pose.a, ease(this.fades[i]!), glow);
+      this.parked.set(drawn++, at.x, at.z, pose.a, ease(fade), glow, car.paint);
     }
     this.parked.commit(drawn);
 
     // The player and traffic appear at once with the game and fade out together once it ends.
-    this.shown = reduced || game ? +game : approach(this.shown, 0, dt / FADE.back);
+    this.shown = reduced || game ? +game : approach(this.shown, 0, dt / FADE);
     if (this.shown > 0 && this.shown < 1) busy = true;
     const cars = view.player ? [view.player, ...view.traffic].slice(0, DYNAMIC_MAX) : [];
     cars.forEach((c, i) => {
       const at = toLot(g, c.x, c.y);
-      this.dynamic.set(i, at.x, at.z, c.a, ease(this.shown), i === 0 ? 1 : 0);
+      this.dynamic.set(i, at.x, at.z, c.a, ease(this.shown), i === 0 ? 1 : 0, c.paint);
     });
     this.dynamic.commit(this.shown > 0 ? cars.length : 0);
+    this.skids.update(view.skids, view.time, g);
 
     this.light(view, g.w, g.h, dt) && (busy = true);
     return busy;
@@ -306,7 +321,7 @@ export class LotScene {
       slot.level = approach(slot.level, lit.has(slot.car) ? 1 : 0, dt * GLOW_RATE);
       if (slot.level === 0) slot.car = -1;
       busy ||= slot.level > 0 && slot.level < 1;
-      this.aim(slot.light, g, swungPose(car.x, car.front, this.swings[slot.car]?.x ?? 0), slot.level * 3);
+      this.aim(slot.light, g, swungPose(car, this.swings[slot.car]?.x ?? 0), slot.level * 3);
     }
     for (const i of lit) {
       const free = this.slots.find((s) => s.car < 0);
@@ -321,7 +336,7 @@ export class LotScene {
     return busy;
   }
 
-  private aim(light: SpotLight, g: ReturnType<typeof ground>, car: Car, intensity: number) {
+  private aim(light: SpotLight, g: ReturnType<typeof ground>, car: Pose, intensity: number) {
     const fx = Math.sin(car.a);
     const fz = -Math.cos(car.a);
     const at = toLot(g, car.x, car.y);

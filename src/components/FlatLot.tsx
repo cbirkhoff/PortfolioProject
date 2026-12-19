@@ -1,16 +1,22 @@
-import { Component, type ComponentChildren, type JSX, type TargetedKeyboardEvent, type TargetedPointerEvent } from 'preact';
-import { BEAM, CAR, ground, gridSpots, homeSpot, inBeam, isNarrow, popupSpots, type PopupId } from '../lib/lot';
-import { newPlayer, newTraffic, noKeys, stepPlayer, stepTraffic, type Car, type KeyName, type Keys, type Player, type Traffic } from '../lib/drive';
-import { FADE, parkedCars, type ParkedCar } from '../lib/parked';
+import { Component, type ComponentChildren, type JSX, type TargetedKeyboardEvent, type TargetedMouseEvent, type TargetedPointerEvent } from 'preact';
+import { BEAM, beamOf, CAR, ground, gridSpots, hitsCar, inBeam, isNarrow, popupSpots, restPose, type Pose, type PopupId, type Spot } from '../lib/lot';
+import { newSim, noKeys, stepSim, type KeyName, type Keys, type Sim, type World } from '../lib/drive';
+import { anyCustomised, cellKey, clearCustoms, customOf, loadCustoms, saveCustoms, withSaved, type Custom, type Customs } from '../lib/custom';
+import { driveWorld, FADE, parkedCars, type ParkedCar } from '../lib/parked';
 import type { LotScene, SceneView } from '../lib/scene/LotScene';
 import { beamStyle, CarBody, CarDefs } from './FlatCars';
+import PaintPopover from './PaintPopover';
 
 const HINT_MS = 5000;
 /** Milliseconds the canvas takes to fade in over the 2D cars. */
 const CROSSFADE_MS = 500;
+/** Seconds a quarter turn takes in the 2D lot; the 3D lot uses a spring. */
+const TURN_S = 0.5;
+/** How long a finger rests on a car before the colour popover opens, and how far it may drift meanwhile (px). */
+const LONG_PRESS = { ms: 500, slop: 10 };
 
 const KEY_MAP: Record<string, KeyName> = {
-  ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down', ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right',
+  ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down', ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ' ': 'handbrake',
 };
 
 interface Props {
@@ -30,12 +36,17 @@ interface State {
   hint: boolean;
   mounted: boolean;
   touch: boolean;
+  /** What the visitor has turned and painted. */
+  customs: Customs;
+  /** The car whose colour is being chosen, and where its popover goes on screen. */
+  picker: { spot: Spot; x: number; y: number } | null;
   /** Which renderer draws the cars: the 2D ones, both while they crossfade, or the 3D scene. */
   three: 'off' | 'fade' | 'on';
 }
 
 type PointerEv = TargetedPointerEvent<HTMLDivElement>;
 type KeyEv = TargetedKeyboardEvent<HTMLDivElement>;
+type MouseEv = TargetedMouseEvent<HTMLDivElement>;
 
 function webgl2() {
   try {
@@ -47,22 +58,28 @@ function webgl2() {
   }
 }
 
-/** A parked car in the 2D lot; the transitions do its swing and its fade. */
+/** A parked car in the 2D lot: the outer box turns it about its middle and the inner one swings it about its pivot, each on its own transition. */
 function ParkedBody({ car, game }: { car: ParkedCar; game: boolean }) {
+  const turn = `transform ${TURN_S}s cubic-bezier(.34,1.56,.64,1)`;
   const swing = car.rot === 0 ? 'transform .7s cubic-bezier(.34,1.56,.64,1)' : 'transform .32s cubic-bezier(.2,.8,.2,1)';
-  // The grid fades out with a stagger by distance from the home car, which the player takes over, and back in the same way.
-  const delay = car.delay.toFixed(2);
-  const fade = game ? (car.home ? 'opacity 0s' : `opacity ${FADE.out}s ease-in-out ${delay}s`) : `opacity ${FADE.back}s ease ${delay}s`;
+  // The home car is the one the player takes over: gone as the game starts, back with a fade as it ends.
+  const fade = game ? 'opacity 0s' : `opacity ${FADE}s ease`;
   return (
-    <CarBody
-      lamp={car.lit ? '#fff6d8' : '#c3c6ca'}
-      style={`left: ${car.x - CAR.w / 2}px; top: ${car.front}px; width: ${CAR.w}px; height: ${CAR.h}px; opacity: ${game ? 0 : 1}; transform-origin: 50% 82%; transform: rotate(${car.rot.toFixed(1)}deg); transition: ${swing}, ${fade};`}
-    />
+    <div
+      class="car"
+      style={`left: ${car.x - CAR.w / 2}px; top: ${car.y - CAR.h / 2}px; width: ${CAR.w}px; height: ${CAR.h}px; opacity: ${car.home && game ? 0 : 1}; transform: rotate(${car.turns * 90}deg); transition: ${turn}, ${fade};`}
+    >
+      <CarBody
+        lamp={car.lit ? '#fff6d8' : '#c3c6ca'}
+        paint={car.paint}
+        style={`left: 0; top: 0; width: 100%; height: 100%; transform-origin: 50% 82%; transform: rotate(${car.rot.toFixed(1)}deg); transition: ${swing};`}
+      />
+    </div>
   );
 }
 
 export default class FlatLot extends Component<Props, State> {
-  state: State = { px: -9999, py: -9999, w: 1440, h: 900, found: {}, game: false, leaving: false, hint: false, mounted: false, touch: false, three: 'off' };
+  state: State = { px: -9999, py: -9999, w: 1440, h: 900, found: {}, game: false, leaving: false, hint: false, mounted: false, touch: false, customs: {}, picker: null, three: 'off' };
 
   root: HTMLDivElement | null = null;
   canvas: HTMLCanvasElement | null = null;
@@ -74,12 +91,16 @@ export default class FlatLot extends Component<Props, State> {
   frame = 0;
   loop = 0;
   leaveTimer = 0;
+  pressTimer = 0;
+  pressAt = { x: 0, y: 0 };
+  /** Set once a press has opened the popover, so the click that ends it does not also turn the car. */
+  pressed = false;
   hintTimer = 0;
   last = 0;
   pending: Partial<State> = {};
   keys: Keys = noKeys();
-  player: Player | null = null;
-  traffic: Traffic | null = null;
+  sim: Sim | null = null;
+  world: World | null = null;
 
   get reduced() {
     return this.motion?.matches ?? false;
@@ -90,26 +111,35 @@ export default class FlatLot extends Component<Props, State> {
     const r = this.root.getBoundingClientRect();
     const { w, h } = this.state;
     if (!r.width || !r.height || (r.width === w && r.height === h)) return;
-    // Keep the player at the same relative spot, so a rotated phone does not throw it off screen.
-    if (this.player) {
+    // Keep the player at the same relative spot, so a rotated phone does not throw it off screen. The rest of the game starts over on the new grid.
+    if (this.sim) {
       const was = ground(w, h);
       const now = ground(r.width, r.height);
-      this.player.x *= now.w / was.w;
-      this.player.y *= now.h / was.h;
+      this.sim.player.x *= now.w / was.w;
+      this.sim.player.y *= now.h / was.h;
+      this.sim.player.tracks.fill(null);
+      this.sim.traffic = [];
+      this.sim.skids.clear();
+      this.buildWorld(r.width, r.height);
     }
-    this.setState({ w: r.width, h: r.height });
+    // A bigger grid has cars the lot has not loaded yet; without them, the next save would drop what was stored for them.
+    const cells = gridSpots(ground(r.width, r.height));
+    this.setState(({ customs }) => ({ w: r.width, h: r.height, customs: withSaved(customs, cells) }));
   };
 
   componentDidMount() {
     this.motion = matchMedia('(prefers-reduced-motion: reduce)');
-    this.setState({ mounted: true, touch: matchMedia('(pointer: coarse)').matches });
     this.measure();
+    const r = this.root?.getBoundingClientRect();
+    const g = r?.width && r.height ? ground(r.width, r.height) : ground(this.state.w, this.state.h);
+    this.setState({ mounted: true, touch: matchMedia('(pointer: coarse)').matches, customs: loadCustoms(gridSpots(g)) });
     window.addEventListener('resize', this.measure);
     void this.enable3d();
   }
 
-  componentDidUpdate() {
+  componentDidUpdate(_: Props, was: State) {
     if (this.scene && this.view) this.scene.update(this.view);
+    if (was.customs !== this.state.customs) saveCustoms(this.state.customs, gridSpots(ground(this.state.w, this.state.h)));
   }
 
   componentWillUnmount() {
@@ -122,6 +152,7 @@ export default class FlatLot extends Component<Props, State> {
     cancelAnimationFrame(this.loop);
     clearTimeout(this.leaveTimer);
     clearTimeout(this.hintTimer);
+    clearTimeout(this.pressTimer);
   }
 
   /** Loads three.js and, once its first frame is drawn, crossfades the 2D cars into it; any failure leaves the 2D lot as it is. */
@@ -153,6 +184,7 @@ export default class FlatLot extends Component<Props, State> {
   };
 
   move = (e: PointerEv) => {
+    if (Math.hypot(e.clientX - this.pressAt.x, e.clientY - this.pressAt.y) > LONG_PRESS.slop) this.endPress();
     // The touch layout stays fixed from Play until the cars are back.
     if (this.state.game || this.state.leaving) return;
     // A touch switches to touch mode; only a mouse that really moved switches back, since browsers
@@ -170,7 +202,7 @@ export default class FlatLot extends Component<Props, State> {
       mx > p.rect.left - 20 && mx < p.rect.right + 20 && my > p.rect.top - 20 && my < p.rect.bottom + 20;
     const held = popups.find((p) => this.state.found[p.id] && over(p));
     const fresh = popups
-      .filter((p) => inBeam(p.spot, px, py))
+      .filter((p) => inBeam(restPose(p.spot, customOf(this.state.customs, p.spot).turns), px, py))
       .sort((a, b) => Math.abs(px - a.spot.x) - Math.abs(px - b.spot.x))[0];
     const shown = held ?? fresh;
     this.pending = { px, py, w: r.width, h: r.height, found: shown ? { [shown.id]: true } : {} };
@@ -182,7 +214,80 @@ export default class FlatLot extends Component<Props, State> {
     }
   };
 
+  /** The parked car seen at a viewport point, by where it rests, so one swinging away from the pointer can still be clicked. */
+  carAt(clientX: number, clientY: number): Spot | null {
+    if (!this.root || this.state.game || this.state.leaving) return null;
+    const r = this.root.getBoundingClientRect();
+    const g = ground(r.width, r.height);
+    const { x, y } = g.toPlane(clientX - r.left, clientY - r.top);
+    return gridSpots(g).find((s) => hitsCar(restPose(s, customOf(this.state.customs, s).turns), x, y)) ?? null;
+  }
+
+  /** A click on a car, but not on a popup or a control that happens to sit over it, turns it a quarter clockwise. */
+  click = (e: MouseEv) => {
+    if (this.pressed || (e.target as Element).closest('button, [role="dialog"]')) return;
+    const spot = this.carAt(e.clientX, e.clientY);
+    if (spot) this.change(spot, (car) => ({ ...car, turns: car.turns + 1 }));
+  };
+
+  change(spot: Spot, edit: (car: Custom) => Custom) {
+    this.setState(({ customs }) => ({ customs: { ...customs, [cellKey(spot)]: edit(customOf(customs, spot)) } }));
+  }
+
+  /** Right-click on a car opens its colours; anywhere else, a popup or control over a car included, keeps the browser's own menu. */
+  contextMenu = (e: MouseEv) => {
+    if ((e.target as Element).closest('button, [role="dialog"]')) return;
+    const spot = this.carAt(e.clientX, e.clientY);
+    if (!spot) return;
+    e.preventDefault();
+    this.openPicker(spot);
+  };
+
+  openPicker(spot: Spot) {
+    clearTimeout(this.pressTimer);
+    this.pressed = true;
+    const centre = restPose(spot);
+    const at = ground(this.state.w, this.state.h).toScreen(centre.x, centre.y);
+    this.setState({ picker: { spot, x: at.x, y: at.y - 20 } });
+  }
+
+  /** Puts every car back as it was parked; the cars turn on forward to their upright heading instead of unwinding. */
+  resetLot = () => {
+    clearCustoms();
+    this.setState(({ customs }) => ({
+      customs: Object.fromEntries(Object.entries(customs).map(([key, { turns }]) => [key, { turns: Math.ceil(turns / 4) * 4, paint: null }])),
+      picker: null,
+    }));
+    this.root?.focus({ preventScroll: true });
+  };
+
+  closePicker = (refocus: boolean) => {
+    this.setState({ picker: null });
+    if (refocus) this.root?.focus({ preventScroll: true });
+  };
+
+  /** A finger resting on a car for long enough opens the same popover as a right-click. */
+  startPress(e: PointerEv) {
+    this.pressed = false;
+    clearTimeout(this.pressTimer);
+    if (e.pointerType !== 'touch' || (e.target as Element).closest('button, [role="dialog"]')) return;
+    const spot = this.carAt(e.clientX, e.clientY);
+    if (!spot) return;
+    this.pressAt = { x: e.clientX, y: e.clientY };
+    this.pressTimer = window.setTimeout(() => this.openPicker(spot), LONG_PRESS.ms);
+  }
+
+  endPress = () => {
+    clearTimeout(this.pressTimer);
+  };
+
+  down = (e: PointerEv) => {
+    this.startPress(e);
+    this.move(e);
+  };
+
   leave = (e: PointerEv) => {
+    this.endPress();
     if (e.pointerType !== 'touch' && !this.state.game) this.setState({ px: -9999, py: -9999, found: {} });
   };
 
@@ -192,13 +297,13 @@ export default class FlatLot extends Component<Props, State> {
     cancelAnimationFrame(this.loop);
     cancelAnimationFrame(this.frame);
     this.frame = 0;
-    const g = ground(this.state.w, this.state.h);
-    const home = homeSpot(g);
+    const { w, h } = this.state;
+    this.buildWorld(w, h);
+    const home = this.parkedAt(ground(w, h)).find((c) => c.home)!;
     this.keys = noKeys();
-    this.player = newPlayer(home.x, home.front + CAR.h / 2);
-    this.traffic = newTraffic(Math.random);
+    this.sim = newSim({ x: home.x, y: home.y, a: home.a }, home.paint, Math.random);
     this.last = performance.now();
-    this.setState({ found: {}, leaving: false, game: true, hint: true });
+    this.setState({ found: {}, leaving: false, game: true, hint: true, picker: null });
     this.hintTimer = window.setTimeout(() => this.setState({ hint: false }), HINT_MS);
     this.root?.focus({ preventScroll: true });
     this.loop = requestAnimationFrame(this.tick);
@@ -213,20 +318,29 @@ export default class FlatLot extends Component<Props, State> {
       this.root?.querySelector<HTMLButtonElement>('.play')?.focus({ preventScroll: true }),
     );
     this.leaveTimer = window.setTimeout(() => {
-      this.player = this.traffic = null;
+      this.sim = this.world = null;
       this.setState({ leaving: false });
-    }, this.reduced ? 0 : (FADE.back + FADE.stagger) * 1000 + 100);
+    }, this.reduced ? 0 : FADE * 1000 + 100);
   };
 
+  /** The parked cars as a game sees them: at rest, whatever the pointer is doing. */
+  parkedAt(g: ReturnType<typeof ground>) {
+    const { customs, touch } = this.state;
+    return parkedCars(g, { px: -9999, py: -9999, lit: new Set(), customs, scene: true, touch, reduced: true });
+  }
+
+  buildWorld(w: number, h: number) {
+    const g = ground(w, h);
+    this.world = driveWorld(g, this.parkedAt(g));
+  }
+
   tick = (now: number) => {
-    const { player, traffic } = this;
-    if (!player || !traffic || !this.state.game) return;
+    const { sim, world } = this;
+    if (!sim || !world || !this.state.game) return;
     // The first frame's timestamp can predate the click that started the loop.
-    const dt = Math.max(0, Math.min(3, (now - this.last) / (1000 / 60)));
+    const dt = Math.max(0, (now - this.last) / 1000);
     this.last = now;
-    const g = ground(this.state.w, this.state.h);
-    stepPlayer(player, this.keys, dt, g.w, g.h, traffic.cars);
-    stepTraffic(traffic, player, g.w, g.h, dt, Math.random);
+    stepSim(sim, this.keys, dt, world, Math.random);
     this.forceUpdate();
     this.loop = requestAnimationFrame(this.tick);
   };
@@ -280,7 +394,7 @@ export default class FlatLot extends Component<Props, State> {
     );
   }
 
-  render({ card }: Props, { px, py, w, h, found, game, leaving, hint, mounted, touch, three }: State) {
+  render({ card }: Props, { px, py, w, h, found, game, leaving, hint, mounted, touch, customs, picker, three }: State) {
     const scene = game || leaving;
     const reduced = this.reduced;
     const g = ground(w, h);
@@ -288,41 +402,48 @@ export default class FlatLot extends Component<Props, State> {
     const shown = (id: PopupId) => !scene && (touch || !!found[id]);
     const litSpots = new Set(popups.filter((p) => shown(p.id)).map((p) => p.spot));
 
-    const parked = mounted ? parkedCars(g, { px, py, lit: litSpots, scene, touch, reduced }) : [];
+    const parked = mounted ? parkedCars(g, { px, py, lit: litSpots, customs, scene, touch, reduced }) : [];
     const cars: JSX.Element[] = [];
     const beams: JSX.Element[] = [];
     const masks: string[] = [];
 
     for (const car of parked) {
-      const { x, front } = car;
       if (car.lit) {
-        beams.push(<div aria-hidden="true" style={beamStyle(x - BEAM.w / 2, '', front - BEAM.h + 6)} />);
-        masks.push(`radial-gradient(ellipse ${BEAM.w * 0.42}px ${BEAM.h * 0.5}px at ${x}px ${front - BEAM.h * 0.4}px, #000 55%, transparent 100%)`);
+        const beam = beamOf(car);
+        beams.push(
+          <div
+            aria-hidden="true"
+            style={beamStyle(`left: ${beam.nose.x - BEAM.w / 2}px; top: ${beam.nose.y + 6 - BEAM.h}px; transform-origin: 50% ${BEAM.h - 6}px; transform: rotate(${car.a}rad);`)}
+          />,
+        );
+        masks.push(`radial-gradient(ellipse ${beam.rx}px ${beam.ry}px at ${beam.centre.x}px ${beam.centre.y}px, #000 55%, transparent 100%)`);
       }
       if (three === 'on') continue;
       cars.push(<ParkedBody car={car} game={game} />);
     }
 
-    const carAt = (c: Car, z: number) =>
-      `left: 0; top: 0; width: ${CAR.w}px; height: ${CAR.h}px; transform: translate(${(c.x - CAR.w / 2).toFixed(1)}px, ${(c.y - CAR.h / 2).toFixed(1)}px) rotate(${c.a}rad); z-index: ${z}; opacity: ${game ? 1 : 0}; transition: ${game ? 'none' : `opacity ${FADE.back}s`};`;
+    const carAt = (c: Pose, z: number) =>
+      `left: 0; top: 0; width: ${CAR.w}px; height: ${CAR.h}px; transform: translate(${(c.x - CAR.w / 2).toFixed(1)}px, ${(c.y - CAR.h / 2).toFixed(1)}px) rotate(${c.a}rad); z-index: ${z}; opacity: ${game ? 1 : 0}; transition: ${game ? 'none' : `opacity ${FADE}s`};`;
 
-    const { player, traffic } = this;
+    const { sim } = this;
     this.view = {
       w,
       h,
       parked,
       game,
-      player: scene ? player : null,
-      traffic: scene && traffic ? traffic.cars : [],
+      player: scene && sim ? sim.player : null,
+      traffic: scene && sim ? sim.traffic : [],
+      skids: game && sim ? sim.skids : null,
+      time: sim?.time ?? 0,
       reduced,
     };
     const road =
-      three === 'off' && scene && player && traffic ? (
+      three === 'off' && scene && sim ? (
         <div aria-hidden="true" class="layer">
-          {traffic.cars.map((c) => (
-            <CarBody lamp="#c3c6ca" style={carAt(c, 1)} />
+          {sim.traffic.map((c) => (
+            <CarBody lamp="#c3c6ca" paint={c.paint} style={carAt(c, 1)} />
           ))}
-          <CarBody lamp="#fff6d8" beam={beamStyle((CAR.w - BEAM.w) / 2, '94%')} style={carAt(player, 2)} />
+          <CarBody lamp="#fff6d8" paint={sim.player.paint} beam={beamStyle(`left: ${(CAR.w - BEAM.w) / 2}px; bottom: 94%;`)} style={carAt(sim.player, 2)} />
         </div>
       ) : null;
 
@@ -334,6 +455,7 @@ export default class FlatLot extends Component<Props, State> {
       return `left: ${p.rect.left}px; bottom: ${h - p.rect.bottom}px; width: ${p.w}px; min-height: ${p.h}px;`;
     };
     const inert = game;
+    const overCar = !scene && !touch && parked.some((c) => hitsCar(c, px, py));
     // Hello is painted on the ground just ahead of row 0, so row 0's beams cover it; sized up against the foreshortening.
     const helloTop = mounted ? gridSpots(g)[0]!.front - (isNarrow(w) ? 600 : 150) : 0;
     const helloSize = Math.min(110, w * 0.26);
@@ -344,14 +466,18 @@ export default class FlatLot extends Component<Props, State> {
         class="lot"
         tabIndex={-1}
         role={game ? 'application' : undefined}
-        aria-label={game ? 'Free driving. Arrow keys or WASD to drive, Escape to exit.' : undefined}
+        aria-label={game ? 'Free driving. Arrow keys or WASD to drive, Space for the handbrake, Escape to exit.' : undefined}
         onPointerMove={this.move}
-        onPointerDown={this.move}
+        onPointerDown={this.down}
+        onPointerUp={this.endPress}
+        onPointerCancel={this.endPress}
+        onContextMenu={this.contextMenu}
         onPointerLeave={this.leave}
+        onClick={this.click}
         onKeyDown={this.keyDown}
         onKeyUp={this.keyUp}
         onFocusOut={this.release}
-        style={`cursor: ${game || touch ? 'default' : 'crosshair'}; touch-action: ${game ? 'none' : 'manipulation'};`}
+        style={`cursor: ${game || touch ? 'default' : overCar ? 'pointer' : 'crosshair'}; touch-action: ${game ? 'none' : 'manipulation'};`}
       >
         <CarDefs />
 
@@ -401,10 +527,34 @@ export default class FlatLot extends Component<Props, State> {
           </>
         )}
 
+        {mounted && !scene && anyCustomised(customs, gridSpots(g)) && (
+          <button type="button" class="btn reset" onClick={this.resetLot}>
+            Reset lot
+          </button>
+        )}
+
+        {picker && (
+          <PaintPopover
+            x={picker.x}
+            y={picker.y}
+            bounds={{ w, h }}
+            current={customOf(customs, picker.spot).paint}
+            onPick={(paint) => {
+              this.change(picker.spot, (car) => ({ ...car, paint }));
+              this.closePicker(true);
+            }}
+            onReset={() => {
+              this.change(picker.spot, ({ turns }) => ({ turns: Math.ceil(turns / 4) * 4, paint: null }));
+              this.closePicker(true);
+            }}
+            onClose={this.closePicker}
+          />
+        )}
+
         {game && (
           <>
             <button type="button" class="btn exit" onClick={this.exitGame}>Exit</button>
-            <div class="hint" style={`opacity: ${hint ? 1 : 0};`}>{touch ? 'Use the buttons to drive' : 'Arrows or WASD to drive · Esc to exit'}</div>
+            <div class="hint" style={`opacity: ${hint ? 1 : 0};`}>{touch ? 'Use the buttons to drive' : 'Arrows or WASD to drive · Space for the handbrake · Esc to exit'}</div>
           </>
         )}
 
@@ -415,7 +565,8 @@ export default class FlatLot extends Component<Props, State> {
               {this.pad('right', 'Steer right', '', <svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8" /></svg>)}
             </div>
             <div class="pad pad-right">
-              {this.pad('down', 'Brake', '', 'Brake')}
+              {this.pad('handbrake', 'Handbrake', 'hand', 'Hand brake')}
+              {this.pad('down', 'Brake', 'brake', 'Brake')}
               {this.pad('up', 'Gas', 'gas', 'Gas')}
             </div>
           </>

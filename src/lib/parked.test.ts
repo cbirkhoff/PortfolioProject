@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CAR, ground, gridSpots, homeSpot } from './lot';
-import { parkedCars, type ParkedInput } from './parked';
+import { driveWorld, parkedCars, type ParkedInput } from './parked';
 
 const g = ground(1440, 900);
-const idle: ParkedInput = { px: -9999, py: -9999, lit: new Set(), scene: false, touch: false, reduced: false };
+const idle: ParkedInput = { px: -9999, py: -9999, lit: new Set(), customs: {}, scene: false, touch: false, reduced: false };
 
 describe('parkedCars', () => {
   it('has one entry per spot and none moving when the pointer is away', () => {
@@ -30,14 +30,32 @@ describe('parkedCars', () => {
     }
   });
 
-  it('puts nothing in the light and staggers the fade outward from the home car during a game', () => {
+  it('puts nothing in the light during a game and leaves the other cars where they are as obstacles', () => {
     const s = gridSpots(g)[0]!;
     const cars = parkedCars(g, { ...idle, scene: true, lit: new Set([s]), px: s.x, py: s.front - 60 });
-    const home = homeSpot(g);
-    expect(cars.some((c) => c.lit)).toBe(false);
-    expect(cars.find((c) => c.home)!.delay).toBe(0);
-    expect(Math.max(...cars.map((c) => c.delay))).toBeCloseTo(0.6, 5);
-    expect(cars.every((c) => c.delay >= 0)).toBe(true);
-    expect(home).toBeTruthy();
+    expect(cars.some((c) => c.lit || c.rot !== 0)).toBe(false);
+    expect(driveWorld(g, cars).obstacles).toHaveLength(cars.length - 1);
+    expect(driveWorld(g, cars).obstacles).not.toContainEqual(expect.objectContaining({ x: homeSpot(g).x, y: homeSpot(g).front + CAR.h / 2 }));
+  });
+
+  it('applies the visitor\'s turns and paint, and lights the car in the direction it now faces', () => {
+    const s = gridSpots(g)[3]!;
+    const customs = { [`${s.row}:${s.col}`]: { turns: 1, paint: 'red' as const } };
+    const centre = { x: s.x, y: s.front + CAR.h / 2 };
+    const ahead = parkedCars(g, { ...idle, customs, px: centre.x + 50 + 80, py: centre.y })[3]!;
+    expect(ahead).toMatchObject({ turns: 1, paint: 'red', lit: true, rot: 0 });
+    expect(ahead.a).toBeCloseTo(Math.PI / 2, 9);
+    expect(parkedCars(g, { ...idle, customs, px: s.x, py: s.front - 80 })[3]!.lit).toBe(false);
+  });
+
+  it('swings a turned car away from the pointer on its own side', () => {
+    const s = gridSpots(g)[3]!;
+    const customs = { [`${s.row}:${s.col}`]: { turns: 1, paint: null } };
+    const centre = { x: s.x, y: s.front + CAR.h / 2 };
+    // Facing right, the car's right-hand side is the bottom of the screen.
+    const below = parkedCars(g, { ...idle, customs, px: centre.x, py: centre.y + 40 })[3]!;
+    const above = parkedCars(g, { ...idle, customs, px: centre.x, py: centre.y - 40 })[3]!;
+    expect(below.rot).toBeLessThan(0);
+    expect(above.rot).toBeGreaterThan(0);
   });
 });

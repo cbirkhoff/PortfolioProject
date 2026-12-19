@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAR, ground, gridSpots, homeSpot, swungPose } from './lot';
+import { beamOf, CAR, ground, gridSpots, hitsCar, homeSpot, inBeam, lanes, onCar, restPose, swungPose } from './lot';
 
 const viewports = [
   [1440, 900],
@@ -36,15 +36,108 @@ describe('grid', () => {
   });
 });
 
+const Q = Math.PI / 2;
+
 describe('swungPose', () => {
   it('stays at the car centre when not swung', () => {
-    expect(swungPose(300, 400, 0)).toEqual({ x: 300, y: 400 + CAR.h / 2, a: 0 });
+    expect(swungPose({ x: 300, y: 450, a: 0 }, 0)).toEqual({ x: 300, y: 450, a: 0 });
   });
 
   it('keeps the pivot, 82% back from the nose, fixed', () => {
-    const p = swungPose(300, 400, 30);
+    const p = swungPose({ x: 300, y: 450, a: 0 }, 30);
     const pivot = { x: p.x - 32 * Math.sin(p.a), y: p.y + 32 * Math.cos(p.a) };
     expect(pivot.x).toBeCloseTo(300, 9);
     expect(pivot.y).toBeCloseTo(482, 9);
+  });
+
+  it('swings about the pivot of a turned car, relative to its heading', () => {
+    const turned = { x: 300, y: 450, a: Q };
+    const p = swungPose(turned, 30);
+    expect(p.a).toBeCloseTo(Q + (30 * Math.PI) / 180, 9);
+    // A car facing right has its pivot 32px to its left.
+    const pivot = { x: p.x - 32 * Math.sin(p.a), y: p.y + 32 * Math.cos(p.a) };
+    expect(pivot.x).toBeCloseTo(268, 9);
+    expect(pivot.y).toBeCloseTo(450, 9);
+  });
+});
+
+describe('footprint', () => {
+  const spot = gridSpots(ground(1440, 900))[0]!;
+
+  it('rests on the spot, turned about its centre', () => {
+    expect(restPose(spot)).toEqual({ x: spot.x, y: spot.front + CAR.h / 2, a: 0 });
+    expect(restPose(spot, 1).a).toBeCloseTo(Q, 9);
+  });
+
+  it('hit-tests the turned rectangle, not the parked one', () => {
+    const { x, y } = restPose(spot);
+    const probe = (turns: number, dx: number, dy: number) => onCar(restPose(spot, turns), x + dx, y + dy);
+    expect(probe(0, 0, 45)).toBe(true);
+    expect(probe(0, 40, 0)).toBe(false);
+    expect(probe(1, 45, 0)).toBe(true);
+    expect(probe(1, 0, 45)).toBe(false);
+    expect(probe(2, 0, -45)).toBe(true);
+    expect(probe(3, -45, 0)).toBe(true);
+    expect(onCar(restPose(spot, 1), x, y + 30, 6)).toBe(true);
+  });
+
+  it('also counts the body that stands up from the footprint, which is seen further up the plane', () => {
+    const pose = restPose(spot, 1);
+    expect(onCar(pose, pose.x, pose.y - 28)).toBe(false);
+    expect(hitsCar(pose, pose.x, pose.y - 28)).toBe(true);
+    expect(hitsCar(pose, pose.x, pose.y - 90)).toBe(false);
+    expect(hitsCar(pose, pose.x, pose.y + 40)).toBe(false);
+  });
+});
+
+describe('beam', () => {
+  const spot = gridSpots(ground(1440, 900))[3]!;
+
+  it('lights the cone ahead of an unturned car as before', () => {
+    const pose = restPose(spot);
+    expect(inBeam(pose, spot.x, spot.front - 60)).toBe(true);
+    expect(inBeam(pose, spot.x + 45, spot.front - 20)).toBe(true);
+    expect(inBeam(pose, spot.x + 45, spot.front - 200)).toBe(false);
+    expect(inBeam(pose, spot.x, spot.front + 30)).toBe(false);
+  });
+
+  it('follows the heading: turned cars light the side they face', () => {
+    const { x, y } = restPose(spot);
+    const probe = (turns: number, dx: number, dy: number) => inBeam(restPose(spot, turns), x + dx, y + dy);
+    // Facing right, the nose is 50px to the right of the centre.
+    expect(probe(1, 50 + 80, 0)).toBe(true);
+    expect(probe(1, 0, -130)).toBe(false);
+    expect(probe(1, -80, 0)).toBe(false);
+    expect(probe(2, 0, 50 + 80)).toBe(true);
+    expect(probe(2, 0, -130)).toBe(false);
+    expect(probe(3, -50 - 80, 0)).toBe(true);
+    expect(probe(3, 50 + 80, 0)).toBe(false);
+  });
+
+  it('puts the mask where the beam is, with its radii swapped when it runs sideways', () => {
+    const { x, y } = restPose(spot);
+    const up = beamOf(restPose(spot));
+    expect(up.nose).toEqual({ x, y: y - 50 });
+    expect(up.centre.y).toBeLessThan(up.nose.y);
+    expect(up.ry).toBeGreaterThan(up.rx);
+    const right = beamOf(restPose(spot, 1));
+    expect(right.nose.x).toBeCloseTo(x + 50, 9);
+    expect(right.centre.x).toBeGreaterThan(right.nose.x);
+    expect(right.rx).toBeCloseTo(up.ry, 9);
+    expect(right.ry).toBeCloseTo(up.rx, 9);
+  });
+});
+
+describe('lanes', () => {
+  it.each(viewports)('runs between the rows without touching a car at %ix%i', (w, h) => {
+    const g = ground(w, h);
+    const ys = lanes(g);
+    expect(ys.length).toBeGreaterThan(2);
+    for (const y of ys) {
+      for (const s of gridSpots(g)) {
+        // A traffic car is 50px across when driving along a lane.
+        expect(Math.abs(y - (s.front + CAR.h / 2))).toBeGreaterThanOrEqual(CAR.h / 2 + CAR.w / 2);
+      }
+    }
   });
 });
