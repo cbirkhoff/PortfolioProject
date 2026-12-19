@@ -234,9 +234,9 @@ export default class FlatLot extends Component<Props, State> {
     this.setState(({ customs }) => ({ customs: { ...customs, [cellKey(spot)]: edit(customOf(customs, spot)) } }));
   }
 
-  /** Right-click: the browser's own menu stays for everything but a car. */
+  /** Right-click on a car opens its colours; anywhere else, a popup or control over a car included, keeps the browser's own menu. */
   contextMenu = (e: MouseEv) => {
-    if ((e.target as Element).closest('[role="dialog"]')) return;
+    if ((e.target as Element).closest('button, [role="dialog"]')) return;
     const spot = this.carAt(e.clientX, e.clientY);
     if (!spot) return;
     e.preventDefault();
