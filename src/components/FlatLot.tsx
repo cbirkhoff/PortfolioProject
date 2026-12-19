@@ -1,10 +1,9 @@
 import { Component, type ComponentChildren, type JSX, type TargetedKeyboardEvent, type TargetedMouseEvent, type TargetedPointerEvent } from 'preact';
-import { BEAM, beamOf, CAR, ground, gridSpots, homeSpot, hitsCar, inBeam, isNarrow, popupSpots, restPose, type Pose, type PopupId, type Spot } from '../lib/lot';
-import { newPlayer, newTraffic, noKeys, stepPlayer, stepTraffic, type KeyName, type Keys, type Player, type Traffic } from '../lib/drive';
+import { BEAM, beamOf, CAR, ground, gridSpots, hitsCar, inBeam, isNarrow, popupSpots, restPose, type Pose, type PopupId, type Spot } from '../lib/lot';
+import { newSim, noKeys, stepSim, type KeyName, type Keys, type Sim, type World } from '../lib/drive';
 import { anyCustomised, cellKey, clearCustoms, customOf, loadCustoms, saveCustoms, type Custom, type Customs } from '../lib/custom';
-import { FADE, parkedCars, type ParkedCar } from '../lib/parked';
+import { driveWorld, FADE, parkedCars, type ParkedCar } from '../lib/parked';
 import type { LotScene, SceneView } from '../lib/scene/LotScene';
-import type { PaintId } from '../lib/paint';
 import { beamStyle, CarBody, CarDefs } from './FlatCars';
 import PaintPopover from './PaintPopover';
 
@@ -17,7 +16,7 @@ const TURN_S = 0.5;
 const LONG_PRESS = { ms: 500, slop: 10 };
 
 const KEY_MAP: Record<string, KeyName> = {
-  ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down', ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right',
+  ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down', ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ' ': 'handbrake',
 };
 
 interface Props {
@@ -100,8 +99,8 @@ export default class FlatLot extends Component<Props, State> {
   last = 0;
   pending: Partial<State> = {};
   keys: Keys = noKeys();
-  player: Player | null = null;
-  traffic: Traffic | null = null;
+  sim: Sim | null = null;
+  world: World | null = null;
 
   get reduced() {
     return this.motion?.matches ?? false;
@@ -112,12 +111,16 @@ export default class FlatLot extends Component<Props, State> {
     const r = this.root.getBoundingClientRect();
     const { w, h } = this.state;
     if (!r.width || !r.height || (r.width === w && r.height === h)) return;
-    // Keep the player at the same relative spot, so a rotated phone does not throw it off screen.
-    if (this.player) {
+    // Keep the player at the same relative spot, so a rotated phone does not throw it off screen. The rest of the game starts over on the new grid.
+    if (this.sim) {
       const was = ground(w, h);
       const now = ground(r.width, r.height);
-      this.player.x *= now.w / was.w;
-      this.player.y *= now.h / was.h;
+      this.sim.player.x *= now.w / was.w;
+      this.sim.player.y *= now.h / was.h;
+      this.sim.player.tracks.fill(null);
+      this.sim.traffic = [];
+      this.sim.skids.clear();
+      this.buildWorld(r.width, r.height);
     }
     this.setState({ w: r.width, h: r.height });
   };
@@ -292,11 +295,11 @@ export default class FlatLot extends Component<Props, State> {
     cancelAnimationFrame(this.loop);
     cancelAnimationFrame(this.frame);
     this.frame = 0;
-    const g = ground(this.state.w, this.state.h);
-    const home = homeSpot(g);
+    const { w, h } = this.state;
+    this.buildWorld(w, h);
+    const home = this.parkedAt(ground(w, h)).find((c) => c.home)!;
     this.keys = noKeys();
-    this.player = newPlayer(home.x, home.front + CAR.h / 2);
-    this.traffic = newTraffic(Math.random);
+    this.sim = newSim({ x: home.x, y: home.y, a: home.a }, home.paint, Math.random);
     this.last = performance.now();
     this.setState({ found: {}, leaving: false, game: true, hint: true, picker: null });
     this.hintTimer = window.setTimeout(() => this.setState({ hint: false }), HINT_MS);
@@ -313,20 +316,29 @@ export default class FlatLot extends Component<Props, State> {
       this.root?.querySelector<HTMLButtonElement>('.play')?.focus({ preventScroll: true }),
     );
     this.leaveTimer = window.setTimeout(() => {
-      this.player = this.traffic = null;
+      this.sim = this.world = null;
       this.setState({ leaving: false });
     }, this.reduced ? 0 : FADE * 1000 + 100);
   };
 
+  /** The parked cars as a game sees them: at rest, whatever the pointer is doing. */
+  parkedAt(g: ReturnType<typeof ground>) {
+    const { customs, touch } = this.state;
+    return parkedCars(g, { px: -9999, py: -9999, lit: new Set(), customs, scene: true, touch, reduced: true });
+  }
+
+  buildWorld(w: number, h: number) {
+    const g = ground(w, h);
+    this.world = driveWorld(g, this.parkedAt(g));
+  }
+
   tick = (now: number) => {
-    const { player, traffic } = this;
-    if (!player || !traffic || !this.state.game) return;
+    const { sim, world } = this;
+    if (!sim || !world || !this.state.game) return;
     // The first frame's timestamp can predate the click that started the loop.
-    const dt = Math.max(0, Math.min(3, (now - this.last) / (1000 / 60)));
+    const dt = Math.max(0, (now - this.last) / 1000);
     this.last = now;
-    const g = ground(this.state.w, this.state.h);
-    stepPlayer(player, this.keys, dt, g.w, g.h, traffic.cars);
-    stepTraffic(traffic, player, g.w, g.h, dt, Math.random);
+    stepSim(sim, this.keys, dt, world, Math.random);
     this.forceUpdate();
     this.loop = requestAnimationFrame(this.tick);
   };
@@ -411,23 +423,25 @@ export default class FlatLot extends Component<Props, State> {
     const carAt = (c: Pose, z: number) =>
       `left: 0; top: 0; width: ${CAR.w}px; height: ${CAR.h}px; transform: translate(${(c.x - CAR.w / 2).toFixed(1)}px, ${(c.y - CAR.h / 2).toFixed(1)}px) rotate(${c.a}rad); z-index: ${z}; opacity: ${game ? 1 : 0}; transition: ${game ? 'none' : `opacity ${FADE}s`};`;
 
-    const { player, traffic } = this;
+    const { sim } = this;
     this.view = {
       w,
       h,
       parked,
       game,
-      player: scene ? player : null,
-      traffic: scene && traffic ? traffic.cars : [],
+      player: scene && sim ? sim.player : null,
+      traffic: scene && sim ? sim.traffic : [],
+      skids: game && sim ? sim.skids : null,
+      time: sim?.time ?? 0,
       reduced,
     };
     const road =
-      three === 'off' && scene && player && traffic ? (
+      three === 'off' && scene && sim ? (
         <div aria-hidden="true" class="layer">
-          {traffic.cars.map((c) => (
-            <CarBody lamp="#c3c6ca" style={carAt(c, 1)} />
+          {sim.traffic.map((c) => (
+            <CarBody lamp="#c3c6ca" paint={c.paint} style={carAt(c, 1)} />
           ))}
-          <CarBody lamp="#fff6d8" beam={beamStyle(`left: ${(CAR.w - BEAM.w) / 2}px; bottom: 94%;`)} style={carAt(player, 2)} />
+          <CarBody lamp="#fff6d8" paint={sim.player.paint} beam={beamStyle(`left: ${(CAR.w - BEAM.w) / 2}px; bottom: 94%;`)} style={carAt(sim.player, 2)} />
         </div>
       ) : null;
 
@@ -450,7 +464,7 @@ export default class FlatLot extends Component<Props, State> {
         class="lot"
         tabIndex={-1}
         role={game ? 'application' : undefined}
-        aria-label={game ? 'Free driving. Arrow keys or WASD to drive, Escape to exit.' : undefined}
+        aria-label={game ? 'Free driving. Arrow keys or WASD to drive, Space for the handbrake, Escape to exit.' : undefined}
         onPointerMove={this.move}
         onPointerDown={this.down}
         onPointerUp={this.endPress}
@@ -538,7 +552,7 @@ export default class FlatLot extends Component<Props, State> {
         {game && (
           <>
             <button type="button" class="btn exit" onClick={this.exitGame}>Exit</button>
-            <div class="hint" style={`opacity: ${hint ? 1 : 0};`}>{touch ? 'Use the buttons to drive' : 'Arrows or WASD to drive · Esc to exit'}</div>
+            <div class="hint" style={`opacity: ${hint ? 1 : 0};`}>{touch ? 'Use the buttons to drive' : 'Arrows or WASD to drive · Space for the handbrake · Esc to exit'}</div>
           </>
         )}
 
@@ -549,7 +563,8 @@ export default class FlatLot extends Component<Props, State> {
               {this.pad('right', 'Steer right', '', <svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8" /></svg>)}
             </div>
             <div class="pad pad-right">
-              {this.pad('down', 'Brake', '', 'Brake')}
+              {this.pad('handbrake', 'Handbrake', 'hand', 'Hand brake')}
+              {this.pad('down', 'Brake', 'brake', 'Brake')}
               {this.pad('up', 'Gas', 'gas', 'Gas')}
             </div>
           </>

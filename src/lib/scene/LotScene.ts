@@ -21,9 +21,12 @@ import {
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ground, swungPose, type Pose } from '../lot';
 import { FADE, type ParkedCar } from '../parked';
+import type { PaintId } from '../paint';
+import type { SkidTrail } from '../skids';
 import { createCarParts, disposeCarParts } from './car';
 import { fitCamera, lotTilt, toLot } from './camera';
 import { CarFleet } from './fleet';
+import { SkidMarks } from './skidmarks';
 import { stepSpring, type Spring, type SpringTune } from './spring';
 
 /** What the shell wants drawn; the scene owns every animation between two views. */
@@ -33,10 +36,16 @@ export interface SceneView {
   parked: readonly ParkedCar[];
   /** Free driving: the home car gives way to the player and the traffic. */
   game: boolean;
-  player: Pose | null;
-  traffic: readonly Pose[];
+  player: Driven | null;
+  traffic: readonly Driven[];
+  /** The tyre marks of the game and the simulation time they are aged by. */
+  skids: SkidTrail | null;
+  time: number;
   reduced: boolean;
 }
+
+/** A car that is being driven rather than parked. */
+export type Driven = Pose & { paint: PaintId | null };
 
 /** Swinging out is quick and settled; coming back is softer and overshoots, like the 2D springs. A quarter turn overshoots a little too. */
 const SWING: Record<'out' | 'back', SpringTune> = { out: { omega: 20, zeta: 1 }, back: { omega: 11, zeta: 0.42 } };
@@ -63,6 +72,7 @@ export class LotScene {
   private readonly camera = new PerspectiveCamera();
   private readonly lot = new Group();
   private readonly parts = createCarParts();
+  private readonly skids = new SkidMarks();
   private readonly parked: CarFleet;
   private readonly dynamic: CarFleet;
   private readonly floor: Mesh;
@@ -129,7 +139,7 @@ export class LotScene {
     this.slots = Array.from({ length: SPOTS }, () => ({ light: spot(), car: -1, level: 0 }));
     this.playerLight = spot();
 
-    this.lot.add(this.floor, this.parked.group, this.dynamic.group, key, key.target);
+    this.lot.add(this.floor, this.skids.mesh, this.parked.group, this.dynamic.group, key, key.target);
 
     this.ready = new Promise<void>((resolve) => {
       this.firstDraw = resolve;
@@ -171,6 +181,7 @@ export class LotScene {
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.parked.dispose();
     this.dynamic.dispose();
+    this.skids.dispose();
     disposeCarParts(this.parts);
     this.floor.geometry.dispose();
     (this.floor.material as ShadowMaterial).dispose();
@@ -284,9 +295,10 @@ export class LotScene {
     const cars = view.player ? [view.player, ...view.traffic].slice(0, DYNAMIC_MAX) : [];
     cars.forEach((c, i) => {
       const at = toLot(g, c.x, c.y);
-      this.dynamic.set(i, at.x, at.z, c.a, ease(this.shown), i === 0 ? 1 : 0, null);
+      this.dynamic.set(i, at.x, at.z, c.a, ease(this.shown), i === 0 ? 1 : 0, c.paint);
     });
     this.dynamic.commit(this.shown > 0 ? cars.length : 0);
+    this.skids.update(view.skids, view.time, g);
 
     this.light(view, g.w, g.h, dt) && (busy = true);
     return busy;

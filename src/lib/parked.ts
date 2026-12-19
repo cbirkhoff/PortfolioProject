@@ -1,7 +1,8 @@
 /** What each parked car is doing, from the pointer, the game state and the visitor's changes: the one view model both renderers draw. */
 
 import { customOf, type Customs } from './custom';
-import { CAR, gridSpots, homeSpot, inBeam, restPose, type Ground, type Pose, type Spot } from './lot';
+import type { World } from './drive';
+import { CAR, gridSpots, homeSpot, inBeam, lanes, restPose, type Ground, type Pose, type Spot } from './lot';
 import type { PaintId } from './paint';
 
 /** Seconds the player and the car it replaced take to cross-fade. */
@@ -54,6 +55,11 @@ export function parkedCars(g: Ground, { px, py, lit, customs, scene, touch, redu
   });
 }
 
-/** Where every parked car but the home one stands, the solid obstacles of a game. */
-export const obstacles = (cars: readonly ParkedCar[]): Pose[] => cars.filter((c) => !c.home).map(({ x, y, a }) => ({ x, y, a }));
+/** What a game is played on: every parked car but the home one stands as a solid obstacle, and traffic runs along the aisles between them. */
+export const driveWorld = (g: Ground, cars: readonly ParkedCar[]): World => ({
+  w: g.w,
+  h: g.h,
+  obstacles: cars.filter((c) => !c.home).map(({ x, y, a }) => ({ x, y, a })),
+  lanes: lanes(g),
+});
 

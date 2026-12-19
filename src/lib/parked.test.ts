@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CAR, ground, gridSpots, homeSpot } from './lot';
-import { obstacles, parkedCars, type ParkedInput } from './parked';
+import { driveWorld, parkedCars, type ParkedInput } from './parked';
 
 const g = ground(1440, 900);
 const idle: ParkedInput = { px: -9999, py: -9999, lit: new Set(), customs: {}, scene: false, touch: false, reduced: false };
@@ -34,8 +34,8 @@ describe('parkedCars', () => {
     const s = gridSpots(g)[0]!;
     const cars = parkedCars(g, { ...idle, scene: true, lit: new Set([s]), px: s.x, py: s.front - 60 });
     expect(cars.some((c) => c.lit || c.rot !== 0)).toBe(false);
-    expect(obstacles(cars)).toHaveLength(cars.length - 1);
-    expect(obstacles(cars)).not.toContainEqual(expect.objectContaining({ x: homeSpot(g).x, y: homeSpot(g).front + CAR.h / 2 }));
+    expect(driveWorld(g, cars).obstacles).toHaveLength(cars.length - 1);
+    expect(driveWorld(g, cars).obstacles).not.toContainEqual(expect.objectContaining({ x: homeSpot(g).x, y: homeSpot(g).front + CAR.h / 2 }));
   });
 
   it('applies the visitor\'s turns and paint, and lights the car in the direction it now faces', () => {
