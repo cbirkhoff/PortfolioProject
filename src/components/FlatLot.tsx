@@ -9,9 +9,12 @@ import PaintPopover from './PaintPopover';
 
 const HINT_MS = 5000;
 /** Milliseconds the canvas takes to fade in over the 2D cars. */
-const CROSSFADE_MS = 500;
-/** Seconds a quarter turn takes in the 2D lot; the 3D lot uses a spring. */
-const TURN_S = 0.5;
+const CROSSFADE_MS = 300;
+/** Seconds a quarter turn and a swing take in the 2D lot, matching where the 3D springs settle; the 3D lot uses springs. */
+const TURN_S = 0.3;
+const SWING_OUT_S = 0.17;
+const SWING_BACK_S = 0.25;
+const FIRM = 'cubic-bezier(.3,0,.1,1)';
 /** How long a finger rests on a car before the colour popover opens, and how far it may drift meanwhile (px). */
 const LONG_PRESS = { ms: 500, slop: 10 };
 
@@ -60,10 +63,10 @@ function webgl2() {
 
 /** A parked car in the 2D lot: the outer box turns it about its middle and the inner one swings it about its pivot, each on its own transition. */
 function ParkedBody({ car, game }: { car: ParkedCar; game: boolean }) {
-  const turn = `transform ${TURN_S}s cubic-bezier(.34,1.56,.64,1)`;
-  const swing = car.rot === 0 ? 'transform .7s cubic-bezier(.34,1.56,.64,1)' : 'transform .32s cubic-bezier(.2,.8,.2,1)';
+  const turn = `transform ${TURN_S}s ${FIRM}`;
+  const swing = `transform ${car.rot === 0 ? SWING_BACK_S : SWING_OUT_S}s ${FIRM}`;
   // The home car is the one the player takes over: gone as the game starts, back with a fade as it ends.
-  const fade = game ? 'opacity 0s' : `opacity ${FADE}s ease`;
+  const fade = game ? 'opacity 0s' : `opacity ${FADE}s linear`;
   return (
     <div
       class="car"
