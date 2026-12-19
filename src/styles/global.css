@@ -404,6 +404,14 @@ button {
   .hint {
     top: 64px;
   }
+
+  /* The bottom corner is parking space on a phone, so Reset lot takes the top corner, where only Exit goes during a game. */
+  .reset {
+    top: 20px;
+    right: max(20px, env(safe-area-inset-right));
+    bottom: auto;
+    left: auto;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
