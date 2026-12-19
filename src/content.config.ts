@@ -1,5 +1,5 @@
 import { defineCollection } from 'astro:content';
-import { file } from 'astro/loaders';
+import { file, glob } from 'astro/loaders';
 import { z } from 'astro/zod';
 
 const site = defineCollection({
@@ -24,4 +24,32 @@ const projects = defineCollection({
     }),
 });
 
-export const collections = { site, projects };
+const tokens = z.object({ input: z.number(), output: z.number(), cacheRead: z.number(), cacheWrite: z.number() });
+
+const aiSessions = defineCollection({
+  loader: glob({ pattern: '*.json', base: './ai-usage/sessions' }),
+  schema: z.object({
+    schema: z.union([z.literal(1), z.literal(2)]),
+    sessionId: z.string(),
+    startedAt: z.string(),
+    endedAt: z.string(),
+    wallMinutes: z.number(),
+    activeMinutes: z.number(),
+    entrypoint: z.string().nullable(),
+    claudeCodeVersion: z.string().nullable(),
+    branches: z.array(z.string()),
+    prompts: z.number(),
+    requests: z.number(),
+    tokens: z.object({ main: tokens, subagents: tokens }),
+    subagents: z.number(),
+    toolCalls: z.record(z.string(), z.number()),
+    costUSD: z.number().nullable(),
+    costSource: z.enum(['tokens', 'checkpoint']).nullish(),
+    pricingAsOf: z.string().nullish(),
+    unpricedRequests: z.number().optional(),
+    linesAdded: z.number().nullable(),
+    linesRemoved: z.number().nullable(),
+  }),
+});
+
+export const collections = { site, projects, aiSessions };

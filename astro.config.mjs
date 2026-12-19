@@ -16,6 +16,8 @@ export default defineConfig({
   base: '/PortfolioProject',
   trailingSlash: 'always',
   integrations: [preact()],
+  // three.js loads on demand in its own chunk, so it is allowed to be large.
+  vite: { build: { chunkSizeWarningLimit: 700 } },
   fonts: [
     variable('Inter Tight', '--font-inter-tight', 'inter-tight', '100 900'),
     variable('Inter', '--font-inter', 'inter', '100 900'),
