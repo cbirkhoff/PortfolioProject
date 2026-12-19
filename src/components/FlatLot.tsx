@@ -263,8 +263,15 @@ export default class FlatLot extends Component<Props, State> {
     const spot = this.carAt(e.clientX, e.clientY);
     if (!spot) return;
     e.preventDefault();
+    // A long press fires this too on some phones (Android): on the Play and Maze cars that press is for their popup, not the colours.
+    const touch = (e as unknown as PointerEvent).pointerType === 'touch' || this.state.touch;
+    if (touch && this.popupAt(spot)) return;
     this.openPicker(spot);
   };
+
+  popupAt(spot: Spot) {
+    return popupSpots(ground(this.state.w, this.state.h)).find((p) => p.spot.row === spot.row && p.spot.col === spot.col);
+  }
 
   openPicker(spot: Spot) {
     clearTimeout(this.pressTimer);
@@ -297,7 +304,7 @@ export default class FlatLot extends Component<Props, State> {
     const spot = this.carAt(e.clientX, e.clientY);
     if (!spot) return;
     this.pressAt = { x: e.clientX, y: e.clientY };
-    const popup = popupSpots(ground(this.state.w, this.state.h)).find((p) => p.spot.row === spot.row && p.spot.col === spot.col);
+    const popup = this.popupAt(spot);
     this.pressTimer = window.setTimeout(() => (popup ? this.hold(popup.id) : this.openPicker(spot)), LONG_PRESS.ms);
   }
 
