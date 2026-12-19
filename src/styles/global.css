@@ -227,6 +227,21 @@ button {
   background: var(--panel);
 }
 
+.reset {
+  position: absolute;
+  z-index: 3;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  left: max(20px, env(safe-area-inset-left));
+  background: var(--panel);
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .hint {
   position: absolute;
   z-index: 3;

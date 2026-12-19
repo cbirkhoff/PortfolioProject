@@ -1,7 +1,7 @@
 import { Component, type ComponentChildren, type JSX, type TargetedKeyboardEvent, type TargetedMouseEvent, type TargetedPointerEvent } from 'preact';
 import { BEAM, beamOf, CAR, ground, gridSpots, homeSpot, inBeam, isNarrow, onCar, popupSpots, restPose, type Pose, type PopupId, type Spot } from '../lib/lot';
 import { newPlayer, newTraffic, noKeys, stepPlayer, stepTraffic, type KeyName, type Keys, type Player, type Traffic } from '../lib/drive';
-import { cellKey, customOf, type Custom, type Customs } from '../lib/custom';
+import { anyCustomised, cellKey, clearCustoms, customOf, loadCustoms, saveCustoms, type Custom, type Customs } from '../lib/custom';
 import { FADE, parkedCars, type ParkedCar } from '../lib/parked';
 import type { LotScene, SceneView } from '../lib/scene/LotScene';
 import type { PaintId } from '../lib/paint';
@@ -124,14 +124,17 @@ export default class FlatLot extends Component<Props, State> {
 
   componentDidMount() {
     this.motion = matchMedia('(prefers-reduced-motion: reduce)');
-    this.setState({ mounted: true, touch: matchMedia('(pointer: coarse)').matches });
     this.measure();
+    const r = this.root?.getBoundingClientRect();
+    const g = r?.width && r.height ? ground(r.width, r.height) : ground(this.state.w, this.state.h);
+    this.setState({ mounted: true, touch: matchMedia('(pointer: coarse)').matches, customs: loadCustoms(gridSpots(g)) });
     window.addEventListener('resize', this.measure);
     void this.enable3d();
   }
 
-  componentDidUpdate() {
+  componentDidUpdate(_: Props, was: State) {
     if (this.scene && this.view) this.scene.update(this.view);
+    if (was.customs !== this.state.customs) saveCustoms(this.state.customs, gridSpots(ground(this.state.w, this.state.h)));
   }
 
   componentWillUnmount() {
@@ -242,6 +245,16 @@ export default class FlatLot extends Component<Props, State> {
     const at = ground(this.state.w, this.state.h).toScreen(centre.x, centre.y);
     this.setState({ picker: { spot, x: at.x, y: at.y - 20 } });
   }
+
+  /** Puts every car back as it was parked; the cars turn on forward to their upright heading instead of unwinding. */
+  resetLot = () => {
+    clearCustoms();
+    this.setState(({ customs }) => ({
+      customs: Object.fromEntries(Object.entries(customs).map(([key, { turns }]) => [key, { turns: Math.ceil(turns / 4) * 4, paint: null }])),
+      picker: null,
+    }));
+    this.root?.focus({ preventScroll: true });
+  };
 
   closePicker = (refocus: boolean) => {
     this.setState({ picker: null });
@@ -496,6 +509,12 @@ export default class FlatLot extends Component<Props, State> {
               </svg>
             </button>
           </>
+        )}
+
+        {mounted && !scene && anyCustomised(customs, gridSpots(g)) && (
+          <button type="button" class="btn reset" onClick={this.resetLot}>
+            Reset lot
+          </button>
         )}
 
         {picker && (
