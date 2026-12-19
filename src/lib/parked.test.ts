@@ -40,17 +40,17 @@ describe('parkedCars', () => {
 
   it('applies the visitor\'s turns and paint, and lights the car in the direction it now faces', () => {
     const s = gridSpots(g)[3]!;
-    const customs = { [`${s.row}:${s.col}`]: { turns: 1, paint: 'red' as const } };
+    const customs = { [`${s.row}:${s.col}`]: { turns: 1, paint: ['red' as const] } };
     const centre = { x: s.x, y: s.front + CAR.h / 2 };
     const ahead = parkedCars(g, { ...idle, customs, px: centre.x + 50 + 80, py: centre.y })[3]!;
-    expect(ahead).toMatchObject({ turns: 1, paint: 'red', lit: true, rot: 0 });
+    expect(ahead).toMatchObject({ turns: 1, paint: ['red'], lit: true, rot: 0 });
     expect(ahead.a).toBeCloseTo(Math.PI / 2, 9);
     expect(parkedCars(g, { ...idle, customs, px: s.x, py: s.front - 80 })[3]!.lit).toBe(false);
   });
 
   it('swings a turned car away from the pointer on its own side', () => {
     const s = gridSpots(g)[3]!;
-    const customs = { [`${s.row}:${s.col}`]: { turns: 1, paint: null } };
+    const customs = { [`${s.row}:${s.col}`]: { turns: 1, paint: [] } };
     const centre = { x: s.x, y: s.front + CAR.h / 2 };
     // Facing right, the car's right-hand side is the bottom of the screen.
     const below = parkedCars(g, { ...idle, customs, px: centre.x, py: centre.y + 40 })[3]!;
