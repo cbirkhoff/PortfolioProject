@@ -301,6 +301,7 @@ button {
 }
 
 .swatch {
+  position: relative;
   width: 34px;
   height: 34px;
   padding: 0;
@@ -317,6 +318,21 @@ button {
 .swatch[aria-pressed='true'] {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent);
+}
+
+.swatch-order {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--panel);
+  font: 700 10px/1 var(--font-body);
+  pointer-events: none;
 }
 
 .swatch:focus-visible,

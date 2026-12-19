@@ -3,7 +3,7 @@
 import { cellKey, customOf, type Customs } from './custom';
 import { exitPlan, type World } from './drive';
 import { CAR, gridSpots, homeBounds, homeSpot, inBeam, lanes, restPose, worldBounds, worldSpots, type Ground, type Pose, type Spot } from './lot';
-import type { PaintId } from './paint';
+import type { Paints } from './paint';
 
 /** Seconds the player and the car it replaced take to cross-fade. */
 export const FADE = 0.6;
@@ -17,7 +17,7 @@ export interface ParkedCar extends Pose {
   spot: Spot;
   /** Clockwise quarter turns the visitor has given it, so `a` is `turns` quarter circles. */
   turns: number;
-  paint: PaintId | null;
+  paint: Paints;
   /** Degrees to swing, clockwise on screen, on top of its heading. */
   rot: number;
   lit: boolean;

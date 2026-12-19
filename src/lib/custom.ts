@@ -1,11 +1,12 @@
 /** What each visitor has done to the parked cars, kept in localStorage per grid position. */
 
-import { isPaintId, type PaintId } from './paint';
+import { parsePaints, type Paints } from './paint';
 
 export interface Custom {
   /** Clockwise quarter turns. It only grows while the page is open, so a spring never unwinds a full circle; storage keeps it mod 4. */
   turns: number;
-  paint: PaintId | null;
+  /** Every paint on the car, in the order added; none is silver. */
+  paint: Paints;
 }
 
 /** By `row:col`. */
@@ -19,11 +20,11 @@ interface Cell {
 }
 
 export const KEY = 'lot:v1';
-const NONE: Custom = { turns: 0, paint: null };
+const NONE: Custom = { turns: 0, paint: [] };
 
 export const cellKey = ({ row, col }: Cell) => `${row}:${col}`;
 export const customOf = (customs: Customs, cell: Cell): Custom => customs[cellKey(cell)] ?? NONE;
-export const isCustomised = ({ turns, paint }: Custom) => turns % 4 !== 0 || paint !== null;
+export const isCustomised = ({ turns, paint }: Custom) => turns % 4 !== 0 || paint.length > 0;
 export const anyCustomised = (customs: Customs, cells: readonly Cell[]) => cells.some((c) => isCustomised(customOf(customs, c)));
 
 /** Private browsing can make even reading `localStorage` throw. */
@@ -52,7 +53,7 @@ export function loadCustoms(cells: readonly Cell[], store: Store | null = browse
     const entry = saved[cellKey(cell)];
     if (!entry || typeof entry !== 'object') continue;
     const turns = Number.isInteger(entry.q) && (entry.q as number) >= 0 && (entry.q as number) < 4 ? (entry.q as number) : 0;
-    const paint = isPaintId(entry.c) ? entry.c : null;
+    const paint = parsePaints(entry.c);
     if (isCustomised({ turns, paint })) customs[cellKey(cell)] = { turns, paint };
   }
   return customs;
@@ -70,7 +71,7 @@ export function saveCustoms(customs: Customs, cells: readonly Cell[], store: Sto
   for (const cell of cells) delete keep[cellKey(cell)];
   for (const cell of cells) {
     const { turns, paint } = customOf(customs, cell);
-    if (isCustomised({ turns, paint })) keep[cellKey(cell)] = { q: turns % 4, ...(paint && { c: paint }) };
+    if (isCustomised({ turns, paint })) keep[cellKey(cell)] = { q: turns % 4, ...(paint.length > 0 && { c: paint }) };
   }
   try {
     if (Object.keys(keep).length) store?.setItem(KEY, JSON.stringify(keep));

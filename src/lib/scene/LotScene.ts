@@ -21,7 +21,7 @@ import {
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ground, swungPose, type Pose } from '../lot';
 import { FADE, type ParkedCar } from '../parked';
-import type { PaintId } from '../paint';
+import type { Paints } from '../paint';
 import type { SkidTrail } from '../skids';
 import { createCarParts, disposeCarParts } from './car';
 import { fitCamera, lotTilt, toLot } from './camera';
@@ -47,7 +47,7 @@ export interface SceneView {
 }
 
 /** A car that is being driven rather than parked; `fade` is how present it is, 1 unless it is giving up and leaving. */
-export type Driven = Pose & { paint: PaintId | null; fade?: number };
+export type Driven = Pose & { paint: Paints; fade?: number };
 
 /** Every spring is critically damped, so nothing overshoots: swinging out settles in about 0.17 s, back in 0.25 s, and a quarter turn in 0.3 s, like the 2D transitions. */
 const SWING: Record<'out' | 'back', SpringTune> = { out: { omega: 40, zeta: 1 }, back: { omega: 26, zeta: 1 } };

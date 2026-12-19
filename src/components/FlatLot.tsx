@@ -6,6 +6,7 @@ import { followTarget, newCamera, RETURN, stepCamera } from '../lib/follow';
 import { departures, driveWorld, FADE, parkedCars, type ParkedCar } from '../lib/parked';
 import type { LotScene, SceneView } from '../lib/scene/LotScene';
 import { beamStyle, CarBody, CarDefs } from './FlatCars';
+import { togglePaint } from '../lib/paint';
 import PaintPopover from './PaintPopover';
 
 const HINT_MS = 5000;
@@ -18,7 +19,7 @@ const TURN_S = 0.3;
 const SWING_OUT_S = 0.17;
 const SWING_BACK_S = 0.25;
 const FIRM = 'cubic-bezier(.3,0,.1,1)';
-/** How long a finger rests on a car before the colour popover opens, and how far it may drift meanwhile (px). */
+/** How long a finger rests on a car before its colour popover or popup opens, and how far it may drift meanwhile (px). */
 const LONG_PRESS = { ms: 500, slop: 10 };
 
 const KEY_MAP: Record<string, KeyName> = {
@@ -37,6 +38,8 @@ interface State {
   w: number;
   h: number;
   found: Partial<Record<PopupId, boolean>>;
+  /** The popup a long press has brought up on touch, which stays until the next tap elsewhere. */
+  held: PopupId | null;
   game: boolean;
   leaving: boolean;
   /** Set once the camera is home again: the cars that drove away return. */
@@ -87,7 +90,7 @@ function ParkedBody({ car, out }: { car: ParkedCar; out: boolean }) {
 }
 
 export default class FlatLot extends Component<Props, State> {
-  state: State = { px: -9999, py: -9999, w: 1440, h: 900, found: {}, game: false, leaving: false, refill: false, hint: false, mounted: false, touch: false, customs: {}, picker: null, three: 'off' };
+  state: State = { px: -9999, py: -9999, w: 1440, h: 900, found: {}, held: null, game: false, leaving: false, refill: false, hint: false, mounted: false, touch: false, customs: {}, picker: null, three: 'off' };
 
   root: HTMLDivElement | null = null;
   canvas: HTMLCanvasElement | null = null;
@@ -141,6 +144,7 @@ export default class FlatLot extends Component<Props, State> {
 
   componentDidMount() {
     this.motion = matchMedia('(prefers-reduced-motion: reduce)');
+    window.addEventListener('scroll', this.dismiss, true);
     this.measure();
     const r = this.root?.getBoundingClientRect();
     const g = r?.width && r.height ? ground(r.width, r.height) : ground(this.state.w, this.state.h);
@@ -159,6 +163,7 @@ export default class FlatLot extends Component<Props, State> {
     this.scene?.dispose();
     this.scene = null;
     window.removeEventListener('resize', this.measure);
+    window.removeEventListener('scroll', this.dismiss, true);
     clearTimeout(this.fadeTimer);
     cancelAnimationFrame(this.frame);
     cancelAnimationFrame(this.loop);
@@ -201,9 +206,9 @@ export default class FlatLot extends Component<Props, State> {
     if (this.state.game || this.state.leaving) return;
     // A touch switches to touch mode; only a mouse that really moved switches back, since browsers
     // also send zero-movement mouse events (after a layout change, for example) on touch screens.
-    const touch = e.pointerType === 'touch';
     const mouse = e.pointerType === 'mouse' && (e.movementX !== 0 || e.movementY !== 0);
-    if (touch !== this.state.touch && (touch || mouse)) this.setState({ touch });
+    const touch = e.pointerType === 'touch' || (!mouse && this.state.touch);
+    if (touch !== this.state.touch) this.setState({ touch });
     const r = e.currentTarget.getBoundingClientRect();
     const mx = e.clientX - r.left;
     const my = e.clientY - r.top;
@@ -212,11 +217,11 @@ export default class FlatLot extends Component<Props, State> {
     const popups = popupSpots(g);
     const over = (p: (typeof popups)[number]) =>
       mx > p.rect.left - 20 && mx < p.rect.right + 20 && my > p.rect.top - 20 && my < p.rect.bottom + 20;
-    const held = popups.find((p) => this.state.found[p.id] && over(p));
+    const stuck = popups.find((p) => this.state.found[p.id] && over(p));
     const fresh = popups
       .filter((p) => inBeam(restPose(p.spot, customOf(this.state.customs, p.spot).turns), px, py))
       .sort((a, b) => Math.abs(px - a.spot.x) - Math.abs(px - b.spot.x))[0];
-    const shown = held ?? fresh;
+    const shown = touch ? undefined : stuck ?? fresh;
     this.pending = { px, py, w: r.width, h: r.height, found: shown ? { [shown.id]: true } : {} };
     if (!this.frame) {
       this.frame = requestAnimationFrame(() => {
@@ -267,7 +272,7 @@ export default class FlatLot extends Component<Props, State> {
   resetLot = () => {
     clearCustoms();
     this.setState(({ customs }) => ({
-      customs: Object.fromEntries(Object.entries(customs).map(([key, { turns }]) => [key, { turns: Math.ceil(turns / 4) * 4, paint: null }])),
+      customs: Object.fromEntries(Object.entries(customs).map(([key, { turns }]) => [key, { turns: Math.ceil(turns / 4) * 4, paint: [] }])),
       picker: null,
     }));
     this.root?.focus({ preventScroll: true });
@@ -278,7 +283,7 @@ export default class FlatLot extends Component<Props, State> {
     if (refocus) this.root?.focus({ preventScroll: true });
   };
 
-  /** A finger resting on a car for long enough opens the same popover as a right-click. */
+  /** A finger resting on a car for long enough opens the same popover as a right-click; on the Play and Maze cars, their popup instead. */
   startPress(e: PointerEv) {
     this.pressed = false;
     clearTimeout(this.pressTimer);
@@ -286,14 +291,25 @@ export default class FlatLot extends Component<Props, State> {
     const spot = this.carAt(e.clientX, e.clientY);
     if (!spot) return;
     this.pressAt = { x: e.clientX, y: e.clientY };
-    this.pressTimer = window.setTimeout(() => this.openPicker(spot), LONG_PRESS.ms);
+    const popup = popupSpots(ground(this.state.w, this.state.h)).find((p) => p.spot.row === spot.row && p.spot.col === spot.col);
+    this.pressTimer = window.setTimeout(() => (popup ? this.hold(popup.id) : this.openPicker(spot)), LONG_PRESS.ms);
   }
+
+  hold(id: PopupId) {
+    this.pressed = true;
+    this.setState({ held: id });
+  }
+
+  dismiss = () => {
+    if (this.state.held) this.setState({ held: null });
+  };
 
   endPress = () => {
     clearTimeout(this.pressTimer);
   };
 
   down = (e: PointerEv) => {
+    if (!(e.target as Element).closest('.popup')) this.dismiss();
     this.startPress(e);
     this.move(e);
   };
@@ -323,7 +339,7 @@ export default class FlatLot extends Component<Props, State> {
     // Under reduced motion the cars that would drive off are simply gone.
     if (!this.reduced) this.sim.traffic.push(...leaving.flatMap((d) => leaver(d.car, d.delay, this.world!, Math.random) ?? []));
     this.last = performance.now();
-    this.setState({ found: {}, leaving: false, refill: false, game: true, hint: true, picker: null });
+    this.setState({ found: {}, held: null, leaving: false, refill: false, game: true, hint: true, picker: null });
     this.hintTimer = window.setTimeout(() => this.setState({ hint: false }), HINT_MS);
     this.root?.focus({ preventScroll: true });
     this.loop = requestAnimationFrame(this.tick);
@@ -426,12 +442,12 @@ export default class FlatLot extends Component<Props, State> {
     );
   }
 
-  render({ card }: Props, { px, py, w, h, found, game, leaving, refill, hint, mounted, touch, customs, picker, three }: State) {
+  render({ card }: Props, { px, py, w, h, found, held, game, leaving, refill, hint, mounted, touch, customs, picker, three }: State) {
     const scene = game || leaving;
     const reduced = this.reduced;
     const g = ground(w, h);
     const popups = mounted ? popupSpots(g, touch) : [];
-    const shown = (id: PopupId) => !scene && (touch || !!found[id]);
+    const shown = (id: PopupId) => !scene && (held === id || !!found[id]);
     const litSpots = new Set(popups.filter((p) => shown(p.id)).map((p) => p.spot));
 
     const gone = game || (leaving && !refill) ? this.gone : undefined;
@@ -578,12 +594,9 @@ export default class FlatLot extends Component<Props, State> {
             y={picker.y}
             bounds={{ w, h }}
             current={customOf(customs, picker.spot).paint}
-            onPick={(paint) => {
-              this.change(picker.spot, (car) => ({ ...car, paint }));
-              this.closePicker(true);
-            }}
+            onPick={(id) => this.change(picker.spot, (car) => ({ ...car, paint: togglePaint(car.paint, id) }))}
             onReset={() => {
-              this.change(picker.spot, ({ turns }) => ({ turns: Math.ceil(turns / 4) * 4, paint: null }));
+              this.change(picker.spot, ({ turns }) => ({ turns: Math.ceil(turns / 4) * 4, paint: [] }));
               this.closePicker(true);
             }}
             onClose={this.closePicker}

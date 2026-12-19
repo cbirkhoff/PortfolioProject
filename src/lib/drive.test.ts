@@ -11,7 +11,7 @@ const FRAME = 1 / 60;
 const open: World = { x: -1e5, y: -1e5, w: 2e5, h: 2e5, obstacles: [], lanes: [] };
 const seeded = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 
-const start = (x = 3000, y = 3000, a = 0) => newSim({ x, y, a }, null, () => 0.5);
+const start = (x = 3000, y = 3000, a = 0) => newSim({ x, y, a }, [], () => 0.5);
 const keys = (k: Partial<Keys> = {}): Keys => ({ ...noKeys(), ...k });
 const run = (sim: Sim, k: Keys, secs: number, world = open, rng = seeded(1)) => {
   for (let i = 0; i < Math.round(secs / FRAME); i++) stepSim(sim, k, FRAME, world, rng);
@@ -240,7 +240,7 @@ describe('parked cars', () => {
     const g = ground(1440, 900);
     const world = driveWorld(g, parkedCars(g, { px: -9, py: -9, lit: new Set(), customs: {}, scene: true, touch: false, reduced: true }));
     const home = world.obstacles[0]!;
-    const sim = newSim({ x: home.x, y: home.y + 100, a: 0 }, null, seeded(3));
+    const sim = newSim({ x: home.x, y: home.y + 100, a: 0 }, [], seeded(3));
     const rng = seeded(11);
     let k = keys();
     let deepest = 0;
@@ -260,7 +260,7 @@ describe('traffic', () => {
 
   it('crosses along the aisles and never drives through a parked car', () => {
     const world = lot();
-    const sim = newSim({ x: -500, y: -500, a: 0 }, null, () => 0);
+    const sim = newSim({ x: -500, y: -500, a: 0 }, [], () => 0);
     const rng = seeded(5);
     let seen = 0;
     let crossed = 0;
@@ -281,7 +281,7 @@ describe('traffic', () => {
   it('is never shoved into a parked car, however the player rams it', () => {
     const world = lot();
     const lane = world.lanes[4]!;
-    const sim = newSim({ x: 300, y: lane + 4, a: Math.PI / 2 }, null, () => 0);
+    const sim = newSim({ x: 300, y: lane + 4, a: Math.PI / 2 }, [], () => 0);
     // Stranded cars in the aisle, some close to the parked ones on either side.
     const strays = ([[600, 0], [850, 18], [1100, -18]] as const).map(([x, dy]) => {
       const car = spawnCrossing({ ...world, lanes: [lane] }, [], () => 0.9)!;
@@ -304,7 +304,7 @@ describe('traffic', () => {
   it('stops for the player rather than driving into them', () => {
     const world = lot();
     const lane = world.lanes[4]!;
-    const sim = newSim({ x: 900, y: lane, a: 0 }, null, () => 0);
+    const sim = newSim({ x: 900, y: lane, a: 0 }, [], () => 0);
     const car = spawnCrossing({ ...world, lanes: [world.lanes[0]!, world.lanes[1]!, lane] }, [sim.player], seeded(2).bind(null) as () => number)!;
     // Lane 2 is index 2, so it drives right.
     const crossing = { ...car, y: lane, lane, dir: 1 as const, x: 300, vx: 150, a: Math.PI / 2 };
@@ -317,7 +317,7 @@ describe('traffic', () => {
   it('is shoved by a hit and drives back onto its lane', () => {
     const world = lot();
     const lane = world.lanes[4]!;
-    const sim = newSim({ x: 2000, y: 2000, a: 0 }, null, () => 0);
+    const sim = newSim({ x: 2000, y: 2000, a: 0 }, [], () => 0);
     const car = { ...spawnCrossing({ ...world, lanes: [0, 0, lane] }, [], () => 0.7)!, y: lane, lane, x: 700, vx: 0, a: Math.PI / 2, dir: 1 as const };
     sim.traffic.push(car);
     sim.player.x = 700;
@@ -376,7 +376,7 @@ describe('cars driving away', () => {
   const gone = new Set([home, ...out.map((d) => d.car)].map((c) => cellKey(c.spot)));
   const world = driveWorld(g, cars, gone);
   const game = () => {
-    const sim = newSim({ x: home.x, y: home.y, a: home.a }, null, seeded(1));
+    const sim = newSim({ x: home.x, y: home.y, a: home.a }, [], seeded(1));
     sim.traffic.push(...out.map((d) => leaver(d.car, d.delay, world, seeded(2))!));
     return sim;
   };

@@ -8,7 +8,7 @@
 
 import { resolve, type Body, type Mass } from './collide';
 import { CAR, type Pose, type Rect } from './lot';
-import { PAINTS, type PaintId } from './paint';
+import { PAINTS, type Paints } from './paint';
 import { SKID, SkidTrail } from './skids';
 
 export type KeyName = 'up' | 'down' | 'left' | 'right' | 'handbrake';
@@ -16,7 +16,7 @@ export type Keys = Record<KeyName, boolean>;
 export const noKeys = (): Keys => ({ up: false, down: false, left: false, right: false, handbrake: false });
 
 export interface Player extends Body {
-  paint: PaintId | null;
+  paint: Paints;
   /** Front wheel angle in radians, eased toward what the keys ask. */
   steer: number;
   /** Throttle (negative is reverse), brake and handbrake, each eased 0 to 1. */
@@ -46,7 +46,7 @@ export interface Leave {
 
 /** A car crossing the lot along one lane, driven by a simple controller but a real body: a hit shoves it and it drives back. */
 export interface Crossing extends Body {
-  paint: PaintId | null;
+  paint: Paints;
   /** Which way along its lane it drives, and the lane's y. */
   dir: 1 | -1;
   lane: number;
@@ -133,7 +133,7 @@ const smoothstep = (lo: number, hi: number, v: number) => {
 const between = ([lo, hi]: readonly number[], t: number) => lo! + (hi! - lo!) * t;
 const angleDiff = (to: number, from: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
-export const newPlayer = (pose: Pose, paint: PaintId | null = null): Player => ({
+export const newPlayer = (pose: Pose, paint: Paints = []): Player => ({
   ...pose,
   vx: 0,
   vy: 0,
@@ -148,7 +148,7 @@ export const newPlayer = (pose: Pose, paint: PaintId | null = null): Player => (
   tracks: [null, null, null, null],
 });
 
-export const newSim = (pose: Pose, paint: PaintId | null, rng: Rng): Sim => ({
+export const newSim = (pose: Pose, paint: Paints, rng: Rng): Sim => ({
   player: newPlayer(pose, paint),
   traffic: [],
   skids: new SkidTrail(),
@@ -393,7 +393,7 @@ export function spawnCrossing(world: World, others: readonly Pose[], rng: Rng): 
   const x = dir > 0 ? left - OFF : right + OFF;
   const cruise = between(TRAFFIC.speed, rng());
   // Anything but the default silver, so that crossing cars stand out from the parked ones.
-  const paint = PAINTS[1 + Math.floor(rng() * (PAINTS.length - 1))]!.id;
+  const paint = [PAINTS[1 + Math.floor(rng() * (PAINTS.length - 1))]!.id];
   if (others.some((o) => Math.abs(o.x - x) < 260 && Math.abs(o.y - lane) < 80)) return null;
   return { x, y: lane, a: (dir * Math.PI) / 2, vx: dir * cruise, vy: 0, r: 0, paint, dir, lane, cruise, away: 0, fade: 1 };
 }
@@ -415,7 +415,7 @@ export function exitPlan(pose: Pose, world: World): { lane: number; dir: 1 | -1;
 }
 
 /** A parked car that starts up after `delay` seconds and pulls out; null if it has no lane to join. */
-export function leaver(car: Pose & { paint: PaintId | null }, delay: number, world: World, rng: Rng): Crossing | null {
+export function leaver(car: Pose & { paint: Paints }, delay: number, world: World, rng: Rng): Crossing | null {
   const plan = exitPlan(car, world);
   if (!plan) return null;
   const { lane, dir, gear } = plan;
