@@ -1,6 +1,6 @@
 /** Layout of the parking-lot grid and the popups that hang above it. */
 
-export const CAR = { w: 50, h: 100, pitchX: 110, pitchY: 200, firstFront: 210, firstFrontNarrow: 280 };
+export const CAR = { w: 50, h: 100, pitchX: 110, pitchY: 280, firstFront: 210, firstFrontNarrow: 280 };
 export const BEAM = { w: 170, h: 220 };
 
 /** Each popup sits `gap` px above its car. The card's `h` is its usual content height; it grows upward if the text wraps longer. */
