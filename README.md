@@ -2,7 +2,7 @@
 
 Personal portfolio for Cameron Pota Birkhoff, built with [Astro](https://astro.build) as a static site and deployed to GitHub Pages.
 
-The home page is a parking lot of gray cars. Headlights reveal the greeting, the cars dodge the cursor, and the play button fades the other cars away and lets you drive freely (arrow keys or WASD, on-screen controls on phones) while the occasional car crosses the page and steers around you. Pointing at the Maze Game card opens its project details in a dialog.
+The home page is a parking lot of gray cars. Headlights reveal the greeting, the cars dodge the cursor, and clicking a car turns it a quarter clockwise (its headlights turn with it). Right-click, or press and hold on a phone, to repaint a car from a small set of colours; turns and colours are remembered per visitor, with a Reset lot button once anything has changed. The play button lets you drive freely (arrow keys or WASD, Space for the handbrake, on-screen controls on phones) among the parked cars, which stay put as solid obstacles, while the occasional car crosses along the aisles and stops for you. Pointing at the Maze Game card opens its project details in a dialog.
 
 ## Commands
 
@@ -18,8 +18,10 @@ npm run ai:usage # rebuild the AI usage ledger from local Claude Code transcript
 ## Layout
 
 - `src/components/FlatLot.tsx`: the interactive Preact island (cars, popups, driving mode, touch controls).
-- `src/lib/lot.ts`: grid and popup layout.
-- `src/lib/drive.ts`: driving physics and the crossing cars that avoid the player and each other (no DOM).
+- `src/components/PaintPopover.tsx`: the colour swatches that open on right-click or long press.
+- `src/lib/lot.ts`: grid, popup layout, and the geometry of a parked car's footprint and headlight beam.
+- `src/lib/custom.ts` and `src/lib/paint.ts`: the car colours, and the turns and colours a visitor has chosen, stored in `localStorage` under `lot:v1`.
+- `src/lib/drive.ts`: driving physics (a bicycle model with slip-angle tyres, weight transfer, handbrake and tyre marks) and the crossing traffic (no DOM). `collide.ts` has the car-sized rectangle contacts and `skids.ts` the tyre-mark ring buffer.
 - `src/components/MazeDialog.astro` and `Gallery.astro`: the server-rendered project dialog.
 - `src/data/site.yaml` and `src/data/projects.yaml`: page title, description and project content. Images live in `src/assets/projects/`.
 
