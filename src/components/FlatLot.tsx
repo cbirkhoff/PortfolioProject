@@ -69,15 +69,18 @@ function webgl2() {
   }
 }
 
-/** A parked car in the 2D lot: the outer box turns it about its middle and the inner one swings it about its pivot, each on its own transition. */
-function ParkedBody({ car, out }: { car: ParkedCar; out: boolean }) {
+/**
+ * A parked car in the 2D lot: the outer box turns it about its middle and the inner one swings it about its pivot, each on its own transition.
+ * `arrive` is set while a game's first fade runs, so the world's extra cars fade in then, not each time the camera brings one back into view.
+ */
+function ParkedBody({ car, out, arrive }: { car: ParkedCar; out: boolean; arrive: boolean }) {
   const turn = `transform ${TURN_S}s ${FIRM}`;
   const swing = `transform ${car.rot === 0 ? SWING_BACK_S : SWING_OUT_S}s ${FIRM}`;
   // A car that is away (the one the player takes over, or one that drove off) is gone at once and returns with a fade.
   const fade = car.away ? 'opacity 0s' : `opacity ${FADE}s linear`;
   return (
     <div
-      class={car.extra ? 'car arrive' : 'car'}
+      class={car.extra && arrive ? 'car arrive' : 'car'}
       style={`left: ${car.x - CAR.w / 2}px; top: ${car.y - CAR.h / 2}px; width: ${CAR.w}px; height: ${CAR.h}px; opacity: ${car.away || (car.extra && out) ? 0 : 1}; transform: rotate(${car.turns * 90}deg); transition: ${turn}, ${fade};`}
     >
       <CarBody
@@ -468,6 +471,7 @@ export default class FlatLot extends Component<Props, State> {
     const { x: panX, y: panY } = { x: this.cam.x.x, y: this.cam.y.x };
     // In a game the 2D lot only draws what the camera can see.
     const visible = (c: Pose) => !scene || (c.x > panX - 150 && c.x < panX + g.w + 150 && c.y > panY - 150 && c.y < panY + g.h + 150);
+    const arriving = game && (this.sim?.time ?? 0) < FADE;
     const cars: JSX.Element[] = [];
     const beams: JSX.Element[] = [];
     const masks: string[] = [];
@@ -484,7 +488,7 @@ export default class FlatLot extends Component<Props, State> {
         masks.push(`radial-gradient(ellipse ${beam.rx}px ${beam.ry}px at ${beam.centre.x}px ${beam.centre.y}px, #000 55%, transparent 100%)`);
       }
       if (three === 'on') continue;
-      if (visible(car)) cars.push(<ParkedBody key={cellKey(car.spot)} car={car} out={leaving} />);
+      if (visible(car)) cars.push(<ParkedBody key={cellKey(car.spot)} car={car} out={leaving} arrive={arriving} />);
     }
 
     const carAt = (c: Pose & { fade?: number }, z: number) =>
