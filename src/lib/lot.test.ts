@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beamOf, CAR, ground, gridSpots, homeSpot, inBeam, lanes, onCar, restPose, swungPose } from './lot';
+import { beamOf, CAR, ground, gridSpots, hitsCar, homeSpot, inBeam, lanes, onCar, restPose, swungPose } from './lot';
 
 const viewports = [
   [1440, 900],
@@ -79,6 +79,14 @@ describe('footprint', () => {
     expect(probe(2, 0, -45)).toBe(true);
     expect(probe(3, -45, 0)).toBe(true);
     expect(onCar(restPose(spot, 1), x, y + 30, 6)).toBe(true);
+  });
+
+  it('also counts the body that stands up from the footprint, which is seen further up the plane', () => {
+    const pose = restPose(spot, 1);
+    expect(onCar(pose, pose.x, pose.y - 28)).toBe(false);
+    expect(hitsCar(pose, pose.x, pose.y - 28)).toBe(true);
+    expect(hitsCar(pose, pose.x, pose.y - 90)).toBe(false);
+    expect(hitsCar(pose, pose.x, pose.y + 40)).toBe(false);
   });
 });
 

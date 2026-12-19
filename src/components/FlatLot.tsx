@@ -1,5 +1,5 @@
 import { Component, type ComponentChildren, type JSX, type TargetedKeyboardEvent, type TargetedMouseEvent, type TargetedPointerEvent } from 'preact';
-import { BEAM, beamOf, CAR, ground, gridSpots, homeSpot, inBeam, isNarrow, onCar, popupSpots, restPose, type Pose, type PopupId, type Spot } from '../lib/lot';
+import { BEAM, beamOf, CAR, ground, gridSpots, homeSpot, hitsCar, inBeam, isNarrow, popupSpots, restPose, type Pose, type PopupId, type Spot } from '../lib/lot';
 import { newPlayer, newTraffic, noKeys, stepPlayer, stepTraffic, type KeyName, type Keys, type Player, type Traffic } from '../lib/drive';
 import { anyCustomised, cellKey, clearCustoms, customOf, loadCustoms, saveCustoms, type Custom, type Customs } from '../lib/custom';
 import { FADE, parkedCars, type ParkedCar } from '../lib/parked';
@@ -209,13 +209,13 @@ export default class FlatLot extends Component<Props, State> {
     }
   };
 
-  /** The parked car whose resting footprint holds a viewport point, so one swinging away from the pointer can still be clicked. */
+  /** The parked car seen at a viewport point, by where it rests, so one swinging away from the pointer can still be clicked. */
   carAt(clientX: number, clientY: number): Spot | null {
     if (!this.root || this.state.game || this.state.leaving) return null;
     const r = this.root.getBoundingClientRect();
     const g = ground(r.width, r.height);
     const { x, y } = g.toPlane(clientX - r.left, clientY - r.top);
-    return gridSpots(g).find((s) => onCar(restPose(s, customOf(this.state.customs, s).turns), x, y)) ?? null;
+    return gridSpots(g).find((s) => hitsCar(restPose(s, customOf(this.state.customs, s).turns), x, y)) ?? null;
   }
 
   /** A click on a car, but not on a popup or a control that happens to sit over it, turns it a quarter clockwise. */
@@ -439,7 +439,7 @@ export default class FlatLot extends Component<Props, State> {
       return `left: ${p.rect.left}px; bottom: ${h - p.rect.bottom}px; width: ${p.w}px; min-height: ${p.h}px;`;
     };
     const inert = game;
-    const overCar = !scene && !touch && parked.some((c) => onCar(c, px, py));
+    const overCar = !scene && !touch && parked.some((c) => hitsCar(c, px, py));
     // Hello is painted on the ground just ahead of row 0, so row 0's beams cover it; sized up against the foreshortening.
     const helloTop = mounted ? gridSpots(g)[0]!.front - (isNarrow(w) ? 600 : 150) : 0;
     const helloSize = Math.min(110, w * 0.26);

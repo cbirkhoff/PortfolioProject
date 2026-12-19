@@ -169,6 +169,12 @@ export function onCar(pose: Pose, px: number, py: number, pad = 0): boolean {
   return Math.abs(right) <= CAR.w / 2 + pad && Math.abs(ahead) <= CAR.h / 2 + pad;
 }
 
+/** Roughly how far up the plane, in px, a car's roof appears to sit from the footprint under it, given the tilt. */
+const LIFT = 30;
+
+/** Whether a plane point is where a car is seen: on its footprint or on its body standing up from it. */
+export const hitsCar = (pose: Pose, px: number, py: number) => onCar(pose, px, py, 2) || onCar(pose, px, py + LIFT, 2);
+
 /** The cone of light in front of a car: where it starts, the centre of its brightest part and, for the mask, the half-extents of that part. */
 export function beamOf(pose: Pose) {
   const fx = Math.sin(pose.a);
