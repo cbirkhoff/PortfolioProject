@@ -2,23 +2,23 @@
   "schema": 2,
   "sessionId": "551729c4-62a6-59c1-ab27-d6422da975c9",
   "startedAt": "2026-12-18T19:01:46.916Z",
-  "endedAt": "2026-12-18T20:51:49.398Z",
-  "wallMinutes": 110,
-  "activeMinutes": 84.1,
+  "endedAt": "2026-12-19T00:57:29.338Z",
+  "wallMinutes": 355.7,
+  "activeMinutes": 85.3,
   "entrypoint": "remote_desktop",
-  "claudeCodeVersion": "2.1.352",
+  "claudeCodeVersion": "2.1.353",
   "branches": [
     "claude/affectionate-dirac-xc1306",
     "claude/determined-thompson-sd7s8r"
   ],
-  "prompts": 12,
-  "requests": 274,
+  "prompts": 13,
+  "requests": 281,
   "tokens": {
     "main": {
-      "input": 196,
-      "output": 78062,
-      "cacheRead": 16718661,
-      "cacheWrite": 234624
+      "input": 210,
+      "output": 82332,
+      "cacheRead": 18653124,
+      "cacheWrite": 489221
     },
     "subagents": {
       "input": 364,
@@ -31,21 +31,21 @@
   "toolCalls": {
     "Agent": 7,
     "AskUserQuestion": 3,
-    "Bash": 204,
+    "Bash": 205,
     "Edit": 2,
-    "MCP": 4,
+    "MCP": 6,
     "Read": 76,
     "SendMessage": 1,
     "SendUserFile": 2,
     "Skill": 2,
     "SubagentHandback": 8,
-    "WrapUp": 3,
+    "WrapUp": 5,
     "Write": 2
   },
-  "costUSD": 15.44,
+  "costUSD": 17.95,
   "costSource": "tokens",
   "pricingAsOf": "2026-11-03",
   "unpricedRequests": 0,
-  "linesAdded": 204,
-  "linesRemoved": 0
+  "linesAdded": 340,
+  "linesRemoved": 1
 }
