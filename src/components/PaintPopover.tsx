@@ -64,6 +64,8 @@ export default function PaintPopover({ x, y, bounds, current, onPick, onReset, o
       e.stopPropagation();
       return onClose(true);
     }
+    // Tabbing moves on to whatever comes next, leaving the popover behind.
+    if (e.key === 'Tab') return onClose(false);
     const all = buttons();
     const from = all.indexOf(document.activeElement as HTMLButtonElement);
     const to = arrowTarget(from, e.key, all.length);
@@ -88,7 +90,6 @@ export default function PaintPopover({ x, y, bounds, current, onPick, onReset, o
       aria-label="Car colour"
       style={style}
       onKeyDown={keyDown}
-      onFocusOut={(e) => !box.current?.contains(e.relatedTarget as Node | null) && e.relatedTarget && onClose(false)}
     >
       <div class="swatches">
         {PAINTS.map(({ id, name, hex }) => (
