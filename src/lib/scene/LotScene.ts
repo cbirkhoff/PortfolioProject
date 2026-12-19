@@ -47,9 +47,9 @@ export interface SceneView {
 /** A car that is being driven rather than parked. */
 export type Driven = Pose & { paint: PaintId | null };
 
-/** Swinging out is quick and settled; coming back is softer and overshoots, like the 2D springs. A quarter turn overshoots a little too. */
-const SWING: Record<'out' | 'back', SpringTune> = { out: { omega: 20, zeta: 1 }, back: { omega: 11, zeta: 0.42 } };
-const TURN: SpringTune = { omega: 13, zeta: 0.55 };
+/** Every spring is critically damped, so nothing overshoots: swinging out settles in about 0.17 s, back in 0.25 s, and a quarter turn in 0.3 s, like the 2D transitions. */
+const SWING: Record<'out' | 'back', SpringTune> = { out: { omega: 40, zeta: 1 }, back: { omega: 26, zeta: 1 } };
+const TURN: SpringTune = { omega: 22, zeta: 1 };
 const GLOW_RATE = 14;
 const PARKED_MAX = 600;
 const DYNAMIC_MAX = 8;

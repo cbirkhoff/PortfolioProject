@@ -59,7 +59,7 @@ const items = await Promise.all(
     border: 1px solid rgba(240, 238, 228, 0.2);
     background: #1f2123;
     cursor: zoom-in;
-    transition: border-color 0.2s ease;
+    transition: border-color var(--t-fast);
   }
 
   .gallery-item:hover,
@@ -73,11 +73,11 @@ const items = await Promise.all(
     height: auto;
     aspect-ratio: 16 / 10;
     object-fit: cover;
-    transition: transform 0.4s ease;
+    transition: opacity var(--t-fast);
   }
 
   .gallery-item:hover :global(img) {
-    transform: scale(1.05);
+    opacity: 0.85;
   }
 
   .gallery-caption {
@@ -90,7 +90,7 @@ const items = await Promise.all(
     line-height: 1.4;
     text-align: left;
     opacity: 0;
-    transition: opacity 0.2s ease;
+    transition: opacity var(--t-fast);
   }
 
   .gallery-item:hover .gallery-caption,
@@ -154,7 +154,7 @@ const items = await Promise.all(
     color: var(--text-muted);
     font: 400 40px/1 var(--font-body);
     cursor: pointer;
-    transition: color 0.2s ease;
+    transition: color var(--t-fast);
   }
 
   .lb-btn:hover {
