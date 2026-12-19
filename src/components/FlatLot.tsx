@@ -1,5 +1,5 @@
 import { Component, type ComponentChildren, type JSX, type TargetedKeyboardEvent, type TargetedMouseEvent, type TargetedPointerEvent } from 'preact';
-import { BEAM, beamOf, CAR, ground, gridSpots, hitsCar, inBeam, isNarrow, popupSpots, restPose, type Pose, type PopupId, type Spot } from '../lib/lot';
+import { BEAM, beamOf, CAR, ground, gridSpots, hitsCar, homeSpot, inBeam, isNarrow, popupSpots, restPose, type Pose, type PopupId, type Spot } from '../lib/lot';
 import { leaver, newSim, noKeys, stepSim, type KeyName, type Keys, type Sim, type World } from '../lib/drive';
 import { anyCustomised, cellKey, clearCustoms, customOf, loadCustoms, saveCustoms, withSaved, type Custom, type Customs } from '../lib/custom';
 import { followTarget, newCamera, RETURN, stepCamera } from '../lib/follow';
@@ -133,6 +133,12 @@ export default class FlatLot extends Component<Props, State> {
       this.sim.player.x *= now.w / was.w;
       this.sim.player.y *= now.h / was.h;
       this.sim.player.tracks.fill(null);
+      this.home = { ...this.home, x: (this.home.x * now.w) / was.w, y: (this.home.y * now.h) / was.h };
+      // The home bay can move to another cell (a phone turned sideways has more columns): that car is the one away now.
+      const gone = new Set(this.gone);
+      gone.delete(cellKey(homeSpot(was)));
+      gone.add(cellKey(homeSpot(now)));
+      this.gone = gone;
       this.sim.traffic = [];
       this.sim.skids.clear();
       this.buildWorld(r.width, r.height);
