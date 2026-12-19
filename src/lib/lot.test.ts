@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beamOf, CAR, ground, gridSpots, hitsCar, homeSpot, inBeam, lanes, onCar, restPose, swungPose } from './lot';
+import { beamOf, CAR, ground, gridSpots, hitsCar, homeSpot, inBeam, lanes, onCar, restPose, swungPose, WORLD, worldBounds, worldSpots } from './lot';
 
 const viewports = [
   [1440, 900],
@@ -138,6 +138,49 @@ describe('lanes', () => {
         // A traffic car is 50px across when driving along a lane.
         expect(Math.abs(y - (s.front + CAR.h / 2))).toBeGreaterThanOrEqual(CAR.h / 2 + CAR.w / 2);
       }
+    }
+  });
+});
+
+describe('the world of a game', () => {
+  const g = ground(1440, 900);
+  const world = worldBounds(g);
+
+  it('is 1.75 times the screen each way, centred on it', () => {
+    expect((world.right - world.left) / g.w).toBeCloseTo(WORLD, 9);
+    expect((world.bottom - world.top) / g.h).toBeCloseTo(WORLD, 9);
+    expect(-world.left).toBeCloseTo(world.right - g.w, 9);
+    expect(-world.top).toBeCloseTo(world.bottom - g.h, 9);
+  });
+
+  it('starts with the screen\'s own spots, the very same ones, and adds more on the same grid', () => {
+    const spots = worldSpots(g);
+    const home = gridSpots(g);
+    expect(spots.slice(0, home.length).every((s, i) => s === home[i])).toBe(true);
+    expect(spots.length).toBeGreaterThan(home.length * 1.5);
+    for (const s of spots.slice(home.length)) {
+      expect((s.x - home[0]!.x) % CAR.pitchX).toBeCloseTo(0, 6);
+      expect((s.front - home[0]!.front) % CAR.pitchY).toBeCloseTo(0, 6);
+      expect(s.x).toBeGreaterThan(world.left);
+      expect(s.x).toBeLessThan(world.right);
+      expect(s.front).toBeGreaterThan(world.top);
+      expect(s.front + CAR.h).toBeLessThan(world.bottom);
+    }
+    expect(new Set(spots.map((s) => `${s.row}:${s.col}`)).size).toBe(spots.length);
+  });
+
+  it('is sparser beyond the screen than on it, and the same every time', () => {
+    const extra = worldSpots(g).length - gridSpots(g).length;
+    const cells = (world.right - world.left) / CAR.pitchX * ((world.bottom - world.top) / CAR.pitchY) - gridSpots(g).length;
+    expect(extra / cells).toBeLessThan(0.7);
+    expect(worldSpots(ground(1440, 900))).toEqual(worldSpots(g));
+  });
+
+  it('has lanes between its rows that never touch a car', () => {
+    const ys = lanes(g, worldSpots(g), world);
+    expect(ys.length).toBeGreaterThan(lanes(g).length);
+    for (const y of ys) {
+      for (const s of worldSpots(g)) expect(Math.abs(y - (s.front + CAR.h / 2))).toBeGreaterThanOrEqual(CAR.h / 2 + CAR.w / 2);
     }
   });
 });

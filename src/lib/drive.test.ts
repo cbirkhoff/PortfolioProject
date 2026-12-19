@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { contact } from './collide';
-import { newSim, noKeys, spawnCrossing, stepSim, type Keys, type Sim, type World } from './drive';
+import { exitPlan, leaver, newSim, noKeys, spawnCrossing, stepSim, type Keys, type Sim, type World } from './drive';
 import { ground } from './lot';
-import { driveWorld, parkedCars } from './parked';
+import { cellKey } from './custom';
+import { departures, driveWorld, parkedCars } from './parked';
 import { SKID } from './skids';
 
 const PX = 22;
 const FRAME = 1 / 60;
-const open: World = { w: 6000, h: 6000, obstacles: [], lanes: [] };
+const open: World = { x: -1e5, y: -1e5, w: 2e5, h: 2e5, obstacles: [], lanes: [] };
 const seeded = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 
 const start = (x = 3000, y = 3000, a = 0) => newSim({ x, y, a }, null, () => 0.5);
@@ -268,7 +269,7 @@ describe('traffic', () => {
       stepSim(sim, keys({ handbrake: true }), FRAME, world, rng);
       seen = Math.max(seen, sim.traffic.length);
       for (const c of sim.traffic) {
-        crossed = Math.max(crossed, c.dir > 0 ? c.x : world.w - c.x);
+        crossed = Math.max(crossed, c.dir > 0 ? c.x - world.x : world.x + world.w - c.x);
         for (const o of world.obstacles) deepest = Math.max(deepest, contact(c, o)?.depth ?? 0);
       }
     }
@@ -279,7 +280,7 @@ describe('traffic', () => {
 
   it('is never shoved into a parked car, however the player rams it', () => {
     const world = lot();
-    const lane = world.lanes[2]!;
+    const lane = world.lanes[4]!;
     const sim = newSim({ x: 300, y: lane + 4, a: Math.PI / 2 }, null, () => 0);
     // Stranded cars in the aisle, some close to the parked ones on either side.
     const strays = ([[600, 0], [850, 18], [1100, -18]] as const).map(([x, dy]) => {
@@ -302,7 +303,7 @@ describe('traffic', () => {
 
   it('stops for the player rather than driving into them', () => {
     const world = lot();
-    const lane = world.lanes[2]!;
+    const lane = world.lanes[4]!;
     const sim = newSim({ x: 900, y: lane, a: 0 }, null, () => 0);
     const car = spawnCrossing({ ...world, lanes: [world.lanes[0]!, world.lanes[1]!, lane] }, [sim.player], seeded(2).bind(null) as () => number)!;
     // Lane 2 is index 2, so it drives right.
@@ -315,7 +316,7 @@ describe('traffic', () => {
 
   it('is shoved by a hit and drives back onto its lane', () => {
     const world = lot();
-    const lane = world.lanes[2]!;
+    const lane = world.lanes[4]!;
     const sim = newSim({ x: 2000, y: 2000, a: 0 }, null, () => 0);
     const car = { ...spawnCrossing({ ...world, lanes: [0, 0, lane] }, [], () => 0.7)!, y: lane, lane, x: 700, vx: 0, a: Math.PI / 2, dir: 1 as const };
     sim.traffic.push(car);
@@ -334,8 +335,103 @@ describe('traffic', () => {
     const world = lot();
     const car = spawnCrossing(world, [], () => 0.3)!;
     expect(world.lanes).toContain(car.y);
-    expect(car.x < 0 || car.x > world.w).toBe(true);
+    expect(car.x < world.x || car.x > world.x + world.w).toBe(true);
     expect(spawnCrossing(world, [{ x: car.x, y: car.y, a: 0 }], () => 0.3)).toBeNull();
     expect(spawnCrossing({ ...world, lanes: [] }, [], () => 0.3)).toBeNull();
+  });
+});
+
+describe('the edge of the world', () => {
+  const room: World = { x: 0, y: 0, w: 1000, h: 1000, obstacles: [], lanes: [] };
+
+  it('stops the player at the kerb with a little rebound, however fast, and keeps it inside', () => {
+    const sim = start(500, 500, Math.PI / 2);
+    for (let i = 0; i < 60 * 12; i++) {
+      stepSim(sim, keys({ up: true }), FRAME, room, seeded(1));
+      expect(sim.player.x).toBeLessThanOrEqual(1000 - 50 + 1e-9);
+      expect(sim.player.x).toBeGreaterThanOrEqual(50);
+    }
+    expect(sim.player.x).toBeGreaterThan(900);
+    expect(speed(sim)).toBeLessThan(8);
+  });
+
+  it('keeps a car that is side-on to the wall a half width from it', () => {
+    const sim = start(500, 500, 0);
+    run(sim, keys({ up: true }), 8, room);
+    expect(sim.player.y).toBeGreaterThanOrEqual(50 - 1e-9);
+    expect(sim.player.y).toBeLessThan(80);
+  });
+
+  it('lets traffic in from past the edge', () => {
+    const car = spawnCrossing({ ...room, lanes: [400] }, [], () => 0)!;
+    expect(car.x).toBeLessThan(0);
+  });
+});
+
+describe('cars driving away', () => {
+  const g = ground(1440, 900);
+  const cars = parkedCars(g, { px: -9, py: -9, lit: new Set(), customs: {}, scene: true, touch: false, reduced: true });
+  const home = cars.find((c) => c.home)!;
+  const out = departures(g, cars, driveWorld(g, cars), seeded(4));
+  const gone = new Set([home, ...out.map((d) => d.car)].map((c) => cellKey(c.spot)));
+  const world = driveWorld(g, cars, gone);
+  const game = () => {
+    const sim = newSim({ x: home.x, y: home.y, a: home.a }, null, seeded(1));
+    sim.traffic.push(...out.map((d) => leaver(d.car, d.delay, world, seeded(2))!));
+    return sim;
+  };
+
+  it('has a way out for every car it picks, forwards or backwards, onto a lane running away from its bay', () => {
+    const gears = out.map((d) => exitPlan(d.car, world)!.gear);
+    expect(gears).toContain(1);
+    expect(gears).toContain(-1);
+    for (const { car } of out) expect(world.lanes).toContain(exitPlan(car, world)!.lane);
+    expect(exitPlan({ x: 500, y: 500, a: Math.PI / 2 }, world)).toBeNull();
+  });
+
+  it('keeps every car in its bay until its turn, solid, and then pulls out in order', () => {
+    const sim = game();
+    run(sim, keys({ handbrake: true }), 0.2, world, () => 0.99);
+    expect(sim.traffic.every((c, i) => Math.hypot(c.x - out[i]!.car.x, c.y - out[i]!.car.y) < 1e-9)).toBe(true);
+    run(sim, keys({ handbrake: true }), 1, world, () => 0.99);
+    const moved = sim.traffic.map((c, i) => Math.hypot(c.x - out[i]!.car.x, c.y - out[i]!.car.y) > 5);
+    expect(moved[0]).toBe(true);
+    expect(moved[moved.length - 1]).toBe(false);
+  });
+
+  it('all drive off without touching a parked car or giving up, and are gone within the minute', () => {
+    const sim = game();
+    const first = [...sim.traffic];
+    let deepest = 0;
+    let faded = false;
+    for (let i = 0; i < 60 * 60 && first.some((c) => sim.traffic.includes(c)); i++) {
+      stepSim(sim, keys({ handbrake: true }), FRAME, world, () => 0.99);
+      for (const c of first) {
+        faded ||= c.fade < 1;
+        for (const o of world.obstacles) deepest = Math.max(deepest, contact(c, o)?.depth ?? 0);
+      }
+    }
+    expect(first.some((c) => sim.traffic.includes(c))).toBe(false);
+    expect(deepest).toBeLessThan(0.5);
+    expect(faded).toBe(false);
+  });
+
+  it('is never counted as traffic when deciding whether another car may spawn', () => {
+    const sim = game();
+    sim.wait = 0;
+    stepSim(sim, keys(), FRAME, world, () => 0.3);
+    expect(sim.traffic.length).toBe(out.length + 1);
+  });
+
+  it('gives up when blocked for long, fading away rather than staying stuck', () => {
+    const sim = game();
+    const first = sim.traffic[0]!;
+    const plan = exitPlan(first, world)!;
+    // A car wedged across its lane right ahead of it, which never moves.
+    const dir = plan.dir;
+    const jam = { x: first.x + dir * 160, y: plan.lane, a: Math.PI / 2 };
+    const blocked = { ...world, obstacles: [...world.obstacles, jam] };
+    for (let i = 0; i < 60 * 25 && sim.traffic.includes(first); i++) stepSim(sim, keys({ handbrake: true }), FRAME, blocked, () => 0.99);
+    expect(sim.traffic.includes(first)).toBe(false);
   });
 });

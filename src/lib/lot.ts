@@ -117,6 +117,48 @@ export function gridSpots(g: Ground): Spot[] {
   return spots;
 }
 
+/** How much larger than the screen a game's world is, in each dimension. */
+export const WORLD = 1.75;
+/** Share of the spots outside the screen that hold a car. */
+const SPARSE = 0.5;
+
+export const homeBounds = (g: Ground): Rect => ({ left: 0, top: 0, right: g.w, bottom: g.h });
+
+/** The world of a game: the screen at its centre and room to drive all round it. */
+export function worldBounds(g: Ground): Rect {
+  const ex = ((WORLD - 1) * g.w) / 2;
+  const ey = ((WORLD - 1) * g.h) / 2;
+  return { left: -ex, top: -ey, right: g.w + ex, bottom: g.h + ey };
+}
+
+/** A fixed pseudo-random 0 to 1 per grid cell, so the same cells stay empty every game. */
+const chance = (row: number, col: number) => ((Math.imul(row, 73856093) ^ Math.imul(col, 19349663)) >>> 0) % 1000 / 1000;
+
+let worldFor: Ground | null = null;
+let worldCache: Spot[] = [];
+
+/** The grid carried on past the screen's edges to fill the world, thinned out there; the screen's own spots come first and are the very same objects. */
+export function worldSpots(g: Ground): Spot[] {
+  if (worldFor === g) return worldCache;
+  const home = gridSpots(g);
+  const { left, top, right, bottom } = worldBounds(g);
+  const { pitchX, pitchY, h } = CAR;
+  const { x: x0, front: f0 } = home[0]!;
+  const rows = home[home.length - 1]!.row + 1;
+  const cols = home[home.length - 1]!.col + 1;
+  const spots = [...home];
+  const margin = CAR.h / 2 + 10;
+  for (let row = Math.ceil((top + 10 - f0) / pitchY); f0 + row * pitchY + h <= bottom - 10; row++) {
+    for (let col = Math.ceil((left + margin - x0) / pitchX); x0 + col * pitchX <= right - margin; col++) {
+      const inside = row >= 0 && row < rows && col >= 0 && col < cols;
+      if (!inside && chance(row, col) < SPARSE) spots.push({ x: x0 + col * pitchX, front: f0 + row * pitchY, row, col });
+    }
+  }
+  worldFor = g;
+  worldCache = spots;
+  return spots;
+}
+
 export function spotAt(g: Ground, row: number, col: number): Spot {
   const spots = gridSpots(g);
   const last = spots[spots.length - 1]!;
@@ -206,10 +248,10 @@ export function swungPose(pose: Pose, deg: number): Pose {
   return { x: px + arm * Math.sin(a), y: py - arm * Math.cos(a), a };
 }
 
-/** Plane y of every lane crossing traffic can use: the strip above the first row and each aisle between rows, wherever it is on the plane. */
-export function lanes(g: Ground): number[] {
-  const fronts = [...new Set(gridSpots(g).map((s) => s.front))];
+/** Plane y of every lane crossing traffic can use: the strip above the first row and each aisle between rows, within `bounds`. */
+export function lanes(g: Ground, spots: readonly Spot[] = gridSpots(g), bounds: Rect = homeBounds(g)): number[] {
+  const fronts = [...new Set(spots.map((s) => s.front))].sort((a, b) => a - b);
   const aisle = (CAR.pitchY - CAR.h) / 2;
   const ys = [fronts[0]! - CAR.h * 0.7, ...fronts.map((f) => f + CAR.h + aisle)];
-  return ys.filter((y) => y > CAR.w && y < g.h - CAR.w / 2);
+  return ys.filter((y) => y > bounds.top + CAR.w && y < bounds.bottom - CAR.w / 2);
 }
