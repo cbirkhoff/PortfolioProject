@@ -295,7 +295,7 @@ export class LotScene {
     const cars = view.player ? [view.player, ...view.traffic].slice(0, DYNAMIC_MAX) : [];
     cars.forEach((c, i) => {
       const at = toLot(g, c.x, c.y);
-      this.dynamic.set(i, at.x, at.z, c.a, ease(this.shown), i === 0 ? 1 : 0, c.paint);
+      this.dynamic.set(i, at.x, at.z, c.a, ease(this.shown), i === 0 ? 1 : 0, c.paint ? [c.paint] : []);
     });
     this.dynamic.commit(this.shown > 0 ? cars.length : 0);
     this.skids.update(view.skids, view.time, g);
