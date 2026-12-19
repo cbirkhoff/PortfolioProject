@@ -1,16 +1,20 @@
 import { Component, type ComponentChildren, type JSX, type TargetedKeyboardEvent, type TargetedMouseEvent, type TargetedPointerEvent } from 'preact';
 import { BEAM, beamOf, CAR, ground, gridSpots, homeSpot, inBeam, isNarrow, onCar, popupSpots, restPose, type Pose, type PopupId, type Spot } from '../lib/lot';
 import { newPlayer, newTraffic, noKeys, stepPlayer, stepTraffic, type KeyName, type Keys, type Player, type Traffic } from '../lib/drive';
-import { cellKey, customOf, type Customs } from '../lib/custom';
+import { cellKey, customOf, type Custom, type Customs } from '../lib/custom';
 import { FADE, parkedCars, type ParkedCar } from '../lib/parked';
 import type { LotScene, SceneView } from '../lib/scene/LotScene';
+import type { PaintId } from '../lib/paint';
 import { beamStyle, CarBody, CarDefs } from './FlatCars';
+import PaintPopover from './PaintPopover';
 
 const HINT_MS = 5000;
 /** Milliseconds the canvas takes to fade in over the 2D cars. */
 const CROSSFADE_MS = 500;
 /** Seconds a quarter turn takes in the 2D lot; the 3D lot uses a spring. */
 const TURN_S = 0.5;
+/** How long a finger rests on a car before the colour popover opens, and how far it may drift meanwhile (px). */
+const LONG_PRESS = { ms: 500, slop: 10 };
 
 const KEY_MAP: Record<string, KeyName> = {
   ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down', ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right',
@@ -35,13 +39,15 @@ interface State {
   touch: boolean;
   /** What the visitor has turned and painted. */
   customs: Customs;
+  /** The car whose colour is being chosen, and where its popover goes on screen. */
+  picker: { spot: Spot; x: number; y: number } | null;
   /** Which renderer draws the cars: the 2D ones, both while they crossfade, or the 3D scene. */
   three: 'off' | 'fade' | 'on';
 }
 
 type PointerEv = TargetedPointerEvent<HTMLDivElement>;
 type KeyEv = TargetedKeyboardEvent<HTMLDivElement>;
-type ClickEv = TargetedMouseEvent<HTMLDivElement>;
+type MouseEv = TargetedMouseEvent<HTMLDivElement>;
 
 function webgl2() {
   try {
@@ -66,6 +72,7 @@ function ParkedBody({ car, game }: { car: ParkedCar; game: boolean }) {
     >
       <CarBody
         lamp={car.lit ? '#fff6d8' : '#c3c6ca'}
+        paint={car.paint}
         style={`left: 0; top: 0; width: 100%; height: 100%; transform-origin: 50% 82%; transform: rotate(${car.rot.toFixed(1)}deg); transition: ${swing};`}
       />
     </div>
@@ -73,7 +80,7 @@ function ParkedBody({ car, game }: { car: ParkedCar; game: boolean }) {
 }
 
 export default class FlatLot extends Component<Props, State> {
-  state: State = { px: -9999, py: -9999, w: 1440, h: 900, found: {}, game: false, leaving: false, hint: false, mounted: false, touch: false, customs: {}, three: 'off' };
+  state: State = { px: -9999, py: -9999, w: 1440, h: 900, found: {}, game: false, leaving: false, hint: false, mounted: false, touch: false, customs: {}, picker: null, three: 'off' };
 
   root: HTMLDivElement | null = null;
   canvas: HTMLCanvasElement | null = null;
@@ -85,6 +92,10 @@ export default class FlatLot extends Component<Props, State> {
   frame = 0;
   loop = 0;
   leaveTimer = 0;
+  pressTimer = 0;
+  pressAt = { x: 0, y: 0 };
+  /** Set once a press has opened the popover, so the click that ends it does not also turn the car. */
+  pressed = false;
   hintTimer = 0;
   last = 0;
   pending: Partial<State> = {};
@@ -133,6 +144,7 @@ export default class FlatLot extends Component<Props, State> {
     cancelAnimationFrame(this.loop);
     clearTimeout(this.leaveTimer);
     clearTimeout(this.hintTimer);
+    clearTimeout(this.pressTimer);
   }
 
   /** Loads three.js and, once its first frame is drawn, crossfades the 2D cars into it; any failure leaves the 2D lot as it is. */
@@ -164,6 +176,7 @@ export default class FlatLot extends Component<Props, State> {
   };
 
   move = (e: PointerEv) => {
+    if (Math.hypot(e.clientX - this.pressAt.x, e.clientY - this.pressAt.y) > LONG_PRESS.slop) this.endPress();
     // The touch layout stays fixed from Play until the cars are back.
     if (this.state.game || this.state.leaving) return;
     // A touch switches to touch mode; only a mouse that really moved switches back, since browsers
@@ -203,17 +216,60 @@ export default class FlatLot extends Component<Props, State> {
   }
 
   /** A click on a car, but not on a popup or a control that happens to sit over it, turns it a quarter clockwise. */
-  click = (e: ClickEv) => {
-    if ((e.target as Element).closest('button, [role="dialog"]')) return;
+  click = (e: MouseEv) => {
+    if (this.pressed || (e.target as Element).closest('button, [role="dialog"]')) return;
+    const spot = this.carAt(e.clientX, e.clientY);
+    if (spot) this.change(spot, (car) => ({ ...car, turns: car.turns + 1 }));
+  };
+
+  change(spot: Spot, edit: (car: Custom) => Custom) {
+    this.setState(({ customs }) => ({ customs: { ...customs, [cellKey(spot)]: edit(customOf(customs, spot)) } }));
+  }
+
+  /** Right-click: the browser's own menu stays for everything but a car. */
+  contextMenu = (e: MouseEv) => {
+    if ((e.target as Element).closest('[role="dialog"]')) return;
     const spot = this.carAt(e.clientX, e.clientY);
     if (!spot) return;
-    this.setState(({ customs }) => {
-      const car = customOf(customs, spot);
-      return { customs: { ...customs, [cellKey(spot)]: { ...car, turns: car.turns + 1 } } };
-    });
+    e.preventDefault();
+    this.openPicker(spot);
+  };
+
+  openPicker(spot: Spot) {
+    clearTimeout(this.pressTimer);
+    this.pressed = true;
+    const centre = restPose(spot);
+    const at = ground(this.state.w, this.state.h).toScreen(centre.x, centre.y);
+    this.setState({ picker: { spot, x: at.x, y: at.y - 20 } });
+  }
+
+  closePicker = (refocus: boolean) => {
+    this.setState({ picker: null });
+    if (refocus) this.root?.focus({ preventScroll: true });
+  };
+
+  /** A finger resting on a car for long enough opens the same popover as a right-click. */
+  startPress(e: PointerEv) {
+    this.pressed = false;
+    clearTimeout(this.pressTimer);
+    if (e.pointerType !== 'touch' || (e.target as Element).closest('button, [role="dialog"]')) return;
+    const spot = this.carAt(e.clientX, e.clientY);
+    if (!spot) return;
+    this.pressAt = { x: e.clientX, y: e.clientY };
+    this.pressTimer = window.setTimeout(() => this.openPicker(spot), LONG_PRESS.ms);
+  }
+
+  endPress = () => {
+    clearTimeout(this.pressTimer);
+  };
+
+  down = (e: PointerEv) => {
+    this.startPress(e);
+    this.move(e);
   };
 
   leave = (e: PointerEv) => {
+    this.endPress();
     if (e.pointerType !== 'touch' && !this.state.game) this.setState({ px: -9999, py: -9999, found: {} });
   };
 
@@ -229,7 +285,7 @@ export default class FlatLot extends Component<Props, State> {
     this.player = newPlayer(home.x, home.front + CAR.h / 2);
     this.traffic = newTraffic(Math.random);
     this.last = performance.now();
-    this.setState({ found: {}, leaving: false, game: true, hint: true });
+    this.setState({ found: {}, leaving: false, game: true, hint: true, picker: null });
     this.hintTimer = window.setTimeout(() => this.setState({ hint: false }), HINT_MS);
     this.root?.focus({ preventScroll: true });
     this.loop = requestAnimationFrame(this.tick);
@@ -311,7 +367,7 @@ export default class FlatLot extends Component<Props, State> {
     );
   }
 
-  render({ card }: Props, { px, py, w, h, found, game, leaving, hint, mounted, touch, customs, three }: State) {
+  render({ card }: Props, { px, py, w, h, found, game, leaving, hint, mounted, touch, customs, picker, three }: State) {
     const scene = game || leaving;
     const reduced = this.reduced;
     const g = ground(w, h);
@@ -383,7 +439,10 @@ export default class FlatLot extends Component<Props, State> {
         role={game ? 'application' : undefined}
         aria-label={game ? 'Free driving. Arrow keys or WASD to drive, Escape to exit.' : undefined}
         onPointerMove={this.move}
-        onPointerDown={this.move}
+        onPointerDown={this.down}
+        onPointerUp={this.endPress}
+        onPointerCancel={this.endPress}
+        onContextMenu={this.contextMenu}
         onPointerLeave={this.leave}
         onClick={this.click}
         onKeyDown={this.keyDown}
@@ -437,6 +496,24 @@ export default class FlatLot extends Component<Props, State> {
               </svg>
             </button>
           </>
+        )}
+
+        {picker && (
+          <PaintPopover
+            x={picker.x}
+            y={picker.y}
+            bounds={{ w, h }}
+            current={customOf(customs, picker.spot).paint}
+            onPick={(paint) => {
+              this.change(picker.spot, (car) => ({ ...car, paint }));
+              this.closePicker(true);
+            }}
+            onReset={() => {
+              this.change(picker.spot, ({ turns }) => ({ turns: Math.ceil(turns / 4) * 4, paint: null }));
+              this.closePicker(true);
+            }}
+            onClose={this.closePicker}
+          />
         )}
 
         {game && (

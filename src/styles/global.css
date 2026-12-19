@@ -40,6 +40,7 @@ button {
   outline: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -239,6 +240,73 @@ button {
   white-space: nowrap;
   pointer-events: none;
   transition: opacity 0.8s;
+}
+
+.paint {
+  position: absolute;
+  z-index: 4;
+  width: 188px;
+  padding: 14px 14px 10px;
+  border-top: 3px solid var(--accent);
+  background: var(--panel);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+  animation: pop 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  justify-items: center;
+}
+
+.swatch {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 2px solid rgba(240, 238, 228, 0.25);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.15s;
+}
+
+.swatch:hover {
+  transform: scale(1.1);
+}
+
+.swatch[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent);
+}
+
+.swatch:focus-visible,
+.reset-car:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.reset-car {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 6px;
+  border: 0;
+  border-top: 1px solid rgba(240, 238, 228, 0.15);
+  background: transparent;
+  color: var(--text-muted);
+  font: 500 13px var(--font-body);
+  cursor: pointer;
+}
+
+.reset-car:hover {
+  color: var(--accent);
 }
 
 .pad {

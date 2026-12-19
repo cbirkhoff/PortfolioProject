@@ -274,7 +274,7 @@ export class LotScene {
       if (fade === 0) continue;
       const pose = swungPose({ x: car.x, y: car.y, a: (turn.x * Math.PI) / 2 }, swing.x);
       const at = toLot(g, pose.x, pose.y);
-      this.parked.set(drawn++, at.x, at.z, pose.a, ease(fade), glow);
+      this.parked.set(drawn++, at.x, at.z, pose.a, ease(fade), glow, car.paint);
     }
     this.parked.commit(drawn);
 
@@ -284,7 +284,7 @@ export class LotScene {
     const cars = view.player ? [view.player, ...view.traffic].slice(0, DYNAMIC_MAX) : [];
     cars.forEach((c, i) => {
       const at = toLot(g, c.x, c.y);
-      this.dynamic.set(i, at.x, at.z, c.a, ease(this.shown), i === 0 ? 1 : 0);
+      this.dynamic.set(i, at.x, at.z, c.a, ease(this.shown), i === 0 ? 1 : 0, null);
     });
     this.dynamic.commit(this.shown > 0 ? cars.length : 0);
 

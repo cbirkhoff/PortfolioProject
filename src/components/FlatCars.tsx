@@ -1,4 +1,6 @@
+import { Fragment } from 'preact';
 import { BEAM } from '../lib/lot';
+import { DEFAULT_PAINT, PAINTS, tone, type PaintId } from '../lib/paint';
 
 /** The 2D cars, which draw the lot while three.js loads and wherever WebGL is unavailable. */
 
@@ -6,18 +8,26 @@ import { BEAM } from '../lib/lot';
 export const beamStyle = (place: string) =>
   `position: absolute; ${place} width: ${BEAM.w}px; height: ${BEAM.h}px; clip-path: polygon(38% 100%, 62% 100%, 100% 0, 0 0); background: linear-gradient(to top, rgba(255,244,214,.22), rgba(255,244,214,0)); pointer-events: none;`;
 
-/** Gradients shared by every car, defined once. */
+/** Gradients shared by every car, defined once: the paint ones per colour. */
 export function CarDefs() {
   return (
     <svg width="0" height="0" aria-hidden="true" style="position: absolute">
       <defs>
-        <linearGradient id="lot-bodyX" x1="0" x2="1">
-          <stop offset="0" stop-color="#5c6065" />
-          <stop offset=".2" stop-color="#8b8f94" />
-          <stop offset=".5" stop-color="#a6aaaf" />
-          <stop offset=".8" stop-color="#8b8f94" />
-          <stop offset="1" stop-color="#53575b" />
-        </linearGradient>
+        {PAINTS.map(({ id, hex }) => (
+          <Fragment key={id}>
+            <linearGradient id={`lot-bodyX-${id}`} x1="0" x2="1">
+              <stop offset="0" stop-color={tone(hex, 0.81)} />
+              <stop offset=".2" stop-color={tone(hex, 1.2)} />
+              <stop offset=".5" stop-color={tone(hex, 1.45)} />
+              <stop offset=".8" stop-color={tone(hex, 1.2)} />
+              <stop offset="1" stop-color={tone(hex, 0.73)} />
+            </linearGradient>
+            <radialGradient id={`lot-roof-${id}`} cx=".4" cy=".35" r=".8">
+              <stop offset="0" stop-color={tone(hex, 1.7)} />
+              <stop offset="1" stop-color={tone(hex, 1.19)} />
+            </radialGradient>
+          </Fragment>
+        ))}
         <linearGradient id="lot-bodyY" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="#fff" stop-opacity=".14" />
           <stop offset=".45" stop-color="#fff" stop-opacity="0" />
@@ -27,10 +37,6 @@ export function CarDefs() {
           <stop offset="0" stop-color="#fff" stop-opacity="0" />
           <stop offset="1" stop-color="#fff" stop-opacity=".16" />
         </linearGradient>
-        <radialGradient id="lot-roof" cx=".4" cy=".35" r=".8">
-          <stop offset="0" stop-color="#bfc3c8" />
-          <stop offset="1" stop-color="#868a8f" />
-        </radialGradient>
         <linearGradient id="lot-glass" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stop-color="#3b434b" />
           <stop offset="1" stop-color="#171a1d" />
@@ -45,7 +51,8 @@ export function CarDefs() {
   );
 }
 
-export function CarBody({ lamp, beam, style }: { lamp: string; beam?: string; style: string }) {
+export function CarBody({ lamp, beam, paint, style }: { lamp: string; beam?: string; paint?: PaintId | null; style: string }) {
+  const id = paint ?? DEFAULT_PAINT;
   return (
     <div class="car" style={style}>
       <div class="car-amb" />
@@ -56,16 +63,16 @@ export function CarBody({ lamp, beam, style }: { lamp: string; beam?: string; st
         <rect x="49.5" y="18" width="5" height="17" rx="2" fill="#1e2124" />
         <rect x="1.5" y="78" width="5" height="17" rx="2" fill="#1e2124" />
         <rect x="49.5" y="78" width="5" height="17" rx="2" fill="#1e2124" />
-        <rect x="0" y="34" width="6" height="8" rx="2" fill="url(#lot-bodyX)" />
-        <rect x="50" y="34" width="6" height="8" rx="2" fill="url(#lot-bodyX)" />
-        <rect x="4" y="3" width="48" height="106" rx="14" fill="url(#lot-bodyX)" />
+        <rect x="0" y="34" width="6" height="8" rx="2" fill={`url(#lot-bodyX-${id})`} />
+        <rect x="50" y="34" width="6" height="8" rx="2" fill={`url(#lot-bodyX-${id})`} />
+        <rect x="4" y="3" width="48" height="106" rx="14" fill={`url(#lot-bodyX-${id})`} />
         <rect x="4" y="3" width="48" height="106" rx="14" fill="url(#lot-bodyY)" />
         <path d="M10 12 Q28 6 46 12 L45 31 L11 31 Z" fill="url(#lot-hood)" />
         <path d="M28 8 L28 30" stroke="#000" stroke-opacity=".12" />
         <path d="M11 31 L45 31 L41 46 L15 46 Z" fill="url(#lot-glass)" />
         <path d="M17 32.5 L23 32.5 L19 44.5 L16.2 44.5 Z" fill="#fff" fill-opacity=".22" />
         <path d="M25 32.5 L27 32.5 L23.5 44.5 L22.5 44.5 Z" fill="#fff" fill-opacity=".12" />
-        <rect x="14" y="46" width="28" height="34" rx="5" fill="url(#lot-roof)" stroke="#000" stroke-opacity=".18" />
+        <rect x="14" y="46" width="28" height="34" rx="5" fill={`url(#lot-roof-${id})`} stroke="#000" stroke-opacity=".18" />
         <path d="M15 80 L41 80 L44 92 L12 92 Z" fill="url(#lot-glass)" />
         <path d="M18 81.5 L22 81.5 L19 90.5 L15.5 90.5 Z" fill="#fff" fill-opacity=".14" />
         <rect x="4.75" y="3.75" width="46.5" height="104.5" rx="13.3" fill="none" stroke="url(#lot-rim)" stroke-width="1.5" />
