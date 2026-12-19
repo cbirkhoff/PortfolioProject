@@ -1,6 +1,7 @@
-import { Component, type ComponentChildren, type JSX, type TargetedKeyboardEvent, type TargetedPointerEvent } from 'preact';
-import { BEAM, CAR, ground, gridSpots, homeSpot, inBeam, isNarrow, popupSpots, type PopupId } from '../lib/lot';
-import { newPlayer, newTraffic, noKeys, stepPlayer, stepTraffic, type Car, type KeyName, type Keys, type Player, type Traffic } from '../lib/drive';
+import { Component, type ComponentChildren, type JSX, type TargetedKeyboardEvent, type TargetedMouseEvent, type TargetedPointerEvent } from 'preact';
+import { BEAM, beamOf, CAR, ground, gridSpots, homeSpot, inBeam, isNarrow, onCar, popupSpots, restPose, type Pose, type PopupId, type Spot } from '../lib/lot';
+import { newPlayer, newTraffic, noKeys, stepPlayer, stepTraffic, type KeyName, type Keys, type Player, type Traffic } from '../lib/drive';
+import { cellKey, customOf, type Customs } from '../lib/custom';
 import { FADE, parkedCars, type ParkedCar } from '../lib/parked';
 import type { LotScene, SceneView } from '../lib/scene/LotScene';
 import { beamStyle, CarBody, CarDefs } from './FlatCars';
@@ -8,6 +9,8 @@ import { beamStyle, CarBody, CarDefs } from './FlatCars';
 const HINT_MS = 5000;
 /** Milliseconds the canvas takes to fade in over the 2D cars. */
 const CROSSFADE_MS = 500;
+/** Seconds a quarter turn takes in the 2D lot; the 3D lot uses a spring. */
+const TURN_S = 0.5;
 
 const KEY_MAP: Record<string, KeyName> = {
   ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down', ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right',
@@ -30,12 +33,15 @@ interface State {
   hint: boolean;
   mounted: boolean;
   touch: boolean;
+  /** What the visitor has turned and painted. */
+  customs: Customs;
   /** Which renderer draws the cars: the 2D ones, both while they crossfade, or the 3D scene. */
   three: 'off' | 'fade' | 'on';
 }
 
 type PointerEv = TargetedPointerEvent<HTMLDivElement>;
 type KeyEv = TargetedKeyboardEvent<HTMLDivElement>;
+type ClickEv = TargetedMouseEvent<HTMLDivElement>;
 
 function webgl2() {
   try {
@@ -47,22 +53,27 @@ function webgl2() {
   }
 }
 
-/** A parked car in the 2D lot; the transitions do its swing and its fade. */
+/** A parked car in the 2D lot: the outer box turns it about its middle and the inner one swings it about its pivot, each on its own transition. */
 function ParkedBody({ car, game }: { car: ParkedCar; game: boolean }) {
+  const turn = `transform ${TURN_S}s cubic-bezier(.34,1.56,.64,1)`;
   const swing = car.rot === 0 ? 'transform .7s cubic-bezier(.34,1.56,.64,1)' : 'transform .32s cubic-bezier(.2,.8,.2,1)';
-  // The grid fades out with a stagger by distance from the home car, which the player takes over, and back in the same way.
-  const delay = car.delay.toFixed(2);
-  const fade = game ? (car.home ? 'opacity 0s' : `opacity ${FADE.out}s ease-in-out ${delay}s`) : `opacity ${FADE.back}s ease ${delay}s`;
+  // The home car is the one the player takes over: gone as the game starts, back with a fade as it ends.
+  const fade = game ? 'opacity 0s' : `opacity ${FADE}s ease`;
   return (
-    <CarBody
-      lamp={car.lit ? '#fff6d8' : '#c3c6ca'}
-      style={`left: ${car.x - CAR.w / 2}px; top: ${car.front}px; width: ${CAR.w}px; height: ${CAR.h}px; opacity: ${game ? 0 : 1}; transform-origin: 50% 82%; transform: rotate(${car.rot.toFixed(1)}deg); transition: ${swing}, ${fade};`}
-    />
+    <div
+      class="car"
+      style={`left: ${car.x - CAR.w / 2}px; top: ${car.y - CAR.h / 2}px; width: ${CAR.w}px; height: ${CAR.h}px; opacity: ${car.home && game ? 0 : 1}; transform: rotate(${car.turns * 90}deg); transition: ${turn}, ${fade};`}
+    >
+      <CarBody
+        lamp={car.lit ? '#fff6d8' : '#c3c6ca'}
+        style={`left: 0; top: 0; width: 100%; height: 100%; transform-origin: 50% 82%; transform: rotate(${car.rot.toFixed(1)}deg); transition: ${swing};`}
+      />
+    </div>
   );
 }
 
 export default class FlatLot extends Component<Props, State> {
-  state: State = { px: -9999, py: -9999, w: 1440, h: 900, found: {}, game: false, leaving: false, hint: false, mounted: false, touch: false, three: 'off' };
+  state: State = { px: -9999, py: -9999, w: 1440, h: 900, found: {}, game: false, leaving: false, hint: false, mounted: false, touch: false, customs: {}, three: 'off' };
 
   root: HTMLDivElement | null = null;
   canvas: HTMLCanvasElement | null = null;
@@ -170,7 +181,7 @@ export default class FlatLot extends Component<Props, State> {
       mx > p.rect.left - 20 && mx < p.rect.right + 20 && my > p.rect.top - 20 && my < p.rect.bottom + 20;
     const held = popups.find((p) => this.state.found[p.id] && over(p));
     const fresh = popups
-      .filter((p) => inBeam(p.spot, px, py))
+      .filter((p) => inBeam(restPose(p.spot, customOf(this.state.customs, p.spot).turns), px, py))
       .sort((a, b) => Math.abs(px - a.spot.x) - Math.abs(px - b.spot.x))[0];
     const shown = held ?? fresh;
     this.pending = { px, py, w: r.width, h: r.height, found: shown ? { [shown.id]: true } : {} };
@@ -180,6 +191,26 @@ export default class FlatLot extends Component<Props, State> {
         this.setState(this.pending as State);
       });
     }
+  };
+
+  /** The parked car whose resting footprint holds a viewport point, so one swinging away from the pointer can still be clicked. */
+  carAt(clientX: number, clientY: number): Spot | null {
+    if (!this.root || this.state.game || this.state.leaving) return null;
+    const r = this.root.getBoundingClientRect();
+    const g = ground(r.width, r.height);
+    const { x, y } = g.toPlane(clientX - r.left, clientY - r.top);
+    return gridSpots(g).find((s) => onCar(restPose(s, customOf(this.state.customs, s).turns), x, y)) ?? null;
+  }
+
+  /** A click on a car, but not on a popup or a control that happens to sit over it, turns it a quarter clockwise. */
+  click = (e: ClickEv) => {
+    if ((e.target as Element).closest('button, [role="dialog"]')) return;
+    const spot = this.carAt(e.clientX, e.clientY);
+    if (!spot) return;
+    this.setState(({ customs }) => {
+      const car = customOf(customs, spot);
+      return { customs: { ...customs, [cellKey(spot)]: { ...car, turns: car.turns + 1 } } };
+    });
   };
 
   leave = (e: PointerEv) => {
@@ -215,7 +246,7 @@ export default class FlatLot extends Component<Props, State> {
     this.leaveTimer = window.setTimeout(() => {
       this.player = this.traffic = null;
       this.setState({ leaving: false });
-    }, this.reduced ? 0 : (FADE.back + FADE.stagger) * 1000 + 100);
+    }, this.reduced ? 0 : FADE * 1000 + 100);
   };
 
   tick = (now: number) => {
@@ -280,7 +311,7 @@ export default class FlatLot extends Component<Props, State> {
     );
   }
 
-  render({ card }: Props, { px, py, w, h, found, game, leaving, hint, mounted, touch, three }: State) {
+  render({ card }: Props, { px, py, w, h, found, game, leaving, hint, mounted, touch, customs, three }: State) {
     const scene = game || leaving;
     const reduced = this.reduced;
     const g = ground(w, h);
@@ -288,23 +319,28 @@ export default class FlatLot extends Component<Props, State> {
     const shown = (id: PopupId) => !scene && (touch || !!found[id]);
     const litSpots = new Set(popups.filter((p) => shown(p.id)).map((p) => p.spot));
 
-    const parked = mounted ? parkedCars(g, { px, py, lit: litSpots, scene, touch, reduced }) : [];
+    const parked = mounted ? parkedCars(g, { px, py, lit: litSpots, customs, scene, touch, reduced }) : [];
     const cars: JSX.Element[] = [];
     const beams: JSX.Element[] = [];
     const masks: string[] = [];
 
     for (const car of parked) {
-      const { x, front } = car;
       if (car.lit) {
-        beams.push(<div aria-hidden="true" style={beamStyle(x - BEAM.w / 2, '', front - BEAM.h + 6)} />);
-        masks.push(`radial-gradient(ellipse ${BEAM.w * 0.42}px ${BEAM.h * 0.5}px at ${x}px ${front - BEAM.h * 0.4}px, #000 55%, transparent 100%)`);
+        const beam = beamOf(car);
+        beams.push(
+          <div
+            aria-hidden="true"
+            style={beamStyle(`left: ${beam.nose.x - BEAM.w / 2}px; top: ${beam.nose.y + 6 - BEAM.h}px; transform-origin: 50% ${BEAM.h - 6}px; transform: rotate(${car.a}rad);`)}
+          />,
+        );
+        masks.push(`radial-gradient(ellipse ${beam.rx}px ${beam.ry}px at ${beam.centre.x}px ${beam.centre.y}px, #000 55%, transparent 100%)`);
       }
       if (three === 'on') continue;
       cars.push(<ParkedBody car={car} game={game} />);
     }
 
-    const carAt = (c: Car, z: number) =>
-      `left: 0; top: 0; width: ${CAR.w}px; height: ${CAR.h}px; transform: translate(${(c.x - CAR.w / 2).toFixed(1)}px, ${(c.y - CAR.h / 2).toFixed(1)}px) rotate(${c.a}rad); z-index: ${z}; opacity: ${game ? 1 : 0}; transition: ${game ? 'none' : `opacity ${FADE.back}s`};`;
+    const carAt = (c: Pose, z: number) =>
+      `left: 0; top: 0; width: ${CAR.w}px; height: ${CAR.h}px; transform: translate(${(c.x - CAR.w / 2).toFixed(1)}px, ${(c.y - CAR.h / 2).toFixed(1)}px) rotate(${c.a}rad); z-index: ${z}; opacity: ${game ? 1 : 0}; transition: ${game ? 'none' : `opacity ${FADE}s`};`;
 
     const { player, traffic } = this;
     this.view = {
@@ -322,7 +358,7 @@ export default class FlatLot extends Component<Props, State> {
           {traffic.cars.map((c) => (
             <CarBody lamp="#c3c6ca" style={carAt(c, 1)} />
           ))}
-          <CarBody lamp="#fff6d8" beam={beamStyle((CAR.w - BEAM.w) / 2, '94%')} style={carAt(player, 2)} />
+          <CarBody lamp="#fff6d8" beam={beamStyle(`left: ${(CAR.w - BEAM.w) / 2}px; bottom: 94%;`)} style={carAt(player, 2)} />
         </div>
       ) : null;
 
@@ -334,6 +370,7 @@ export default class FlatLot extends Component<Props, State> {
       return `left: ${p.rect.left}px; bottom: ${h - p.rect.bottom}px; width: ${p.w}px; min-height: ${p.h}px;`;
     };
     const inert = game;
+    const overCar = !scene && !touch && parked.some((c) => onCar(c, px, py));
     // Hello is painted on the ground just ahead of row 0, so row 0's beams cover it; sized up against the foreshortening.
     const helloTop = mounted ? gridSpots(g)[0]!.front - (isNarrow(w) ? 600 : 150) : 0;
     const helloSize = Math.min(110, w * 0.26);
@@ -348,10 +385,11 @@ export default class FlatLot extends Component<Props, State> {
         onPointerMove={this.move}
         onPointerDown={this.move}
         onPointerLeave={this.leave}
+        onClick={this.click}
         onKeyDown={this.keyDown}
         onKeyUp={this.keyUp}
         onFocusOut={this.release}
-        style={`cursor: ${game || touch ? 'default' : 'crosshair'}; touch-action: ${game ? 'none' : 'manipulation'};`}
+        style={`cursor: ${game || touch ? 'default' : overCar ? 'pointer' : 'crosshair'}; touch-action: ${game ? 'none' : 'manipulation'};`}
       >
         <CarDefs />
 

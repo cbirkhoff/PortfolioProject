@@ -38,7 +38,7 @@ export function browserStore(): Store | null {
 function read(store: Store | null): Record<string, { q?: unknown; c?: unknown }> {
   try {
     const raw: unknown = JSON.parse(store?.getItem(KEY) ?? '{}');
-    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, { q?: unknown; c?: unknown }>) : {};
   } catch {
     return {};
   }

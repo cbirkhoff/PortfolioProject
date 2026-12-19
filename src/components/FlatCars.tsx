@@ -2,8 +2,9 @@ import { BEAM } from '../lib/lot';
 
 /** The 2D cars, which draw the lot while three.js loads and wherever WebGL is unavailable. */
 
-export const beamStyle = (left: number, bottom: string, top?: number) =>
-  `position: absolute; left: ${left}px; ${top === undefined ? `bottom: ${bottom}` : `top: ${top}px`}; width: ${BEAM.w}px; height: ${BEAM.h}px; clip-path: polygon(38% 100%, 62% 100%, 100% 0, 0 0); background: linear-gradient(to top, rgba(255,244,214,.22), rgba(255,244,214,0)); pointer-events: none;`;
+/** A cone of light, its narrow end at the bottom of the box; `place` positions it. */
+export const beamStyle = (place: string) =>
+  `position: absolute; ${place} width: ${BEAM.w}px; height: ${BEAM.h}px; clip-path: polygon(38% 100%, 62% 100%, 100% 0, 0 0); background: linear-gradient(to top, rgba(255,244,214,.22), rgba(255,244,214,0)); pointer-events: none;`;
 
 /** Gradients shared by every car, defined once. */
 export function CarDefs() {
