@@ -6,9 +6,9 @@
  * are plane px; the tyre model works in SI, at 22 px to the metre (a car is 50 x 100 px, about 1.9 x 4.5 m).
  */
 
-import { contact, resolve, type Body, type Mass } from './collide';
-import { CAR, type Pose } from './lot';
-import { PAINTS, type PaintId } from './paint';
+import { resolve, type Body, type Mass } from './collide';
+import { CAR, type Pose, type Rect } from './lot';
+import { PAINTS, type Paints } from './paint';
 import { SKID, SkidTrail } from './skids';
 
 export type KeyName = 'up' | 'down' | 'left' | 'right' | 'handbrake';
@@ -16,7 +16,7 @@ export type Keys = Record<KeyName, boolean>;
 export const noKeys = (): Keys => ({ up: false, down: false, left: false, right: false, handbrake: false });
 
 export interface Player extends Body {
-  paint: PaintId | null;
+  paint: Paints;
   /** Front wheel angle in radians, eased toward what the keys ask. */
   steer: number;
   /** Throttle (negative is reverse), brake and handbrake, each eased 0 to 1. */
@@ -31,16 +31,32 @@ export interface Player extends Body {
   tracks: ({ x: number; y: number } | null)[];
 }
 
+/** A parked car pulling out of its bay to join a lane: first by its own steering, then as any crossing car. */
+export interface Leave {
+  /** Seconds before it starts up, and which way it drives out: 1 nose first, -1 backing. */
+  delay: number;
+  gear: 1 | -1;
+  /** False while it waits for its lane to clear; it never starts out into traffic. */
+  go: boolean;
+  /** True until it has turned to run along its lane. */
+  bay: boolean;
+  /** Seconds spent barely moving, after which it gives up and fades away. */
+  idle: number;
+}
+
 /** A car crossing the lot along one lane, driven by a simple controller but a real body: a hit shoves it and it drives back. */
 export interface Crossing extends Body {
-  paint: PaintId;
+  paint: Paints;
   /** Which way along its lane it drives, and the lane's y. */
   dir: 1 | -1;
   lane: number;
   /** Cruising speed in px/s. */
   cruise: number;
-  /** Seconds spent entirely off screen; past `TRAFFIC.linger` the car is gone. */
+  /** Seconds spent entirely off the world; past `TRAFFIC.linger` the car is gone. */
   away: number;
+  /** 1 until it gives up, then falling to 0. */
+  fade: number;
+  leave?: Leave;
 }
 
 export interface Sim {
@@ -56,6 +72,8 @@ export interface Sim {
 
 /** What the cars drive on and around. */
 export interface World {
+  x: number;
+  y: number;
   w: number;
   h: number;
   /** Parked cars, which never move. */
@@ -87,8 +105,8 @@ const PLAYER: Mass = { invM: 1 / CAR_BODY.mass, invI: 1 / (CAR_BODY.inertia * PX
 const TRAFFIC_MASS: Mass = { invM: 1 / 1100, invI: 1 / (2000 * PX * PX) };
 
 const TRAFFIC = {
-  max: 4,
-  wait: [2.5, 5],
+  max: 6,
+  wait: [1.5, 3.5],
   speed: [150, 240],
   accel: 3 * PX,
   brake: 6 * PX,
@@ -98,9 +116,13 @@ const TRAFFIC = {
   linger: 0.75,
 };
 
+/** Cars pulling out of their bays: how fast they drive out, the turning circle they steer, and how long they wait before giving up. */
+const LEAVE = { speed: 130, accel: 160, radius: 100, speeds: [220, 290], clear: 200, ahead: 70, wait: 10, patience: 2.5, fade: 0.4 };
+
 /** A car's centre this far past an edge means it is entirely off that side, at any heading. */
 const OFF = Math.hypot(CAR.w / 2, CAR.h / 2);
-const WRAP = CAR.h / 2;
+/** How hard the player rebounds off the edge of the world. */
+const EDGE_BOUNCE = 0.2;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const toward = (v: number, to: number, step: number) => (v < to ? Math.min(to, v + step) : Math.max(to, v - step));
@@ -111,7 +133,7 @@ const smoothstep = (lo: number, hi: number, v: number) => {
 const between = ([lo, hi]: readonly number[], t: number) => lo! + (hi! - lo!) * t;
 const angleDiff = (to: number, from: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
-export const newPlayer = (pose: Pose, paint: PaintId | null = null): Player => ({
+export const newPlayer = (pose: Pose, paint: Paints = []): Player => ({
   ...pose,
   vx: 0,
   vy: 0,
@@ -126,7 +148,7 @@ export const newPlayer = (pose: Pose, paint: PaintId | null = null): Player => (
   tracks: [null, null, null, null],
 });
 
-export const newSim = (pose: Pose, paint: PaintId | null, rng: Rng): Sim => ({
+export const newSim = (pose: Pose, paint: Paints, rng: Rng): Sim => ({
   player: newPlayer(pose, paint),
   traffic: [],
   skids: new SkidTrail(),
@@ -134,6 +156,8 @@ export const newSim = (pose: Pose, paint: PaintId | null, rng: Rng): Sim => ({
   rest: 0,
   wait: between(TRAFFIC.wait, rng()),
 });
+
+export const edges = (w: World): Rect => ({ left: w.x, top: w.y, right: w.x + w.w, bottom: w.y + w.h });
 
 /** How much grip is left sideways once `along` of a tyre's `grip` is spent on driving or braking. */
 const spare = (grip: number, along: number) => Math.sqrt(Math.max(0, grip * grip - along * along));
@@ -299,6 +323,34 @@ function drive(c: Crossing, player: Pose, traffic: readonly Crossing[], dt: numb
   c.a += c.r * dt;
 }
 
+/** Steers a car out of its bay by a bicycle model, straight until the lane is a turning circle away and then round onto it. */
+function pullOut(c: Crossing, leave: Leave, others: readonly (Body & { leave?: Leave })[], dt: number) {
+  if (leave.delay > 0) leave.delay -= dt;
+  if (!leave.go) {
+    c.vx = c.vy = c.r = 0;
+    // Parked cars and cars still waiting their turn do not hold it up; anything moving that is coming up its lane, or just alongside, does.
+    const moving = (o: Body & { leave?: Leave }) => (o.leave ? o.leave.go : Math.hypot(o.vx, o.vy) > 20);
+    if (leave.delay > 0 || others.some((o) => o !== c && moving(o) && (c.x - o.x) * c.dir > -LEAVE.ahead && (c.x - o.x) * c.dir < LEAVE.clear && Math.abs(o.y - c.lane) < CAR.h * 1.6)) return;
+    leave.go = true;
+    leave.idle = 0;
+  }
+  const nx = Math.sin(c.a);
+  const ny = -Math.cos(c.a);
+  const target = (c.dir * Math.PI) / 2;
+  const turn = angleDiff(target, c.a);
+  let u = c.vx * nx + c.vy * ny;
+  u += clamp((leave.gear * LEAVE.speed - u) * 6, -LEAVE.accel, LEAVE.accel) * dt;
+  const turning = Math.abs(c.lane - c.y) <= LEAVE.radius || Math.abs(turn) < Math.PI / 2 - 0.1;
+  c.vx = u * nx;
+  c.vy = u * ny;
+  // On a fixed circle the heading turns toward the lane's way whichever gear it is in.
+  c.r = turning ? (Math.abs(u) * Math.sign(turn)) / LEAVE.radius : 0;
+  c.x += c.vx * dt;
+  c.y += c.vy * dt;
+  c.a += c.r * dt;
+  if (Math.abs(angleDiff(target, c.a)) < 0.2) leave.bay = false;
+}
+
 /** Pushes every pair of touching bodies apart, the parked cars last so that nothing ends a step inside one. */
 function settle(sim: Sim, world: World) {
   const { player, traffic } = sim;
@@ -316,17 +368,18 @@ function settle(sim: Sim, world: World) {
   }
 }
 
-/** The player leaving the plane comes back on the opposite side once that spot is clear, and waits off screen until it is. */
-function wrap(p: Player, world: World, others: readonly Pose[]) {
-  const to = { x: p.x, y: p.y, a: p.a };
-  if (p.x < -WRAP) to.x = world.w + WRAP;
-  else if (p.x > world.w + WRAP) to.x = -WRAP;
-  if (p.y < -WRAP) to.y = world.h + WRAP;
-  else if (p.y > world.h + WRAP) to.y = -WRAP;
-  if ((to.x === p.x && to.y === p.y) || [...world.obstacles, ...others].some((o) => contact(to, o))) return;
-  p.x = to.x;
-  p.y = to.y;
-  p.tracks.fill(null);
+/** The edge of the world is a low kerb: the player stops against it, with a little rebound, and never leaves. */
+function fence(p: Player, world: World) {
+  const { left, top, right, bottom } = edges(world);
+  const rx = reachX(p);
+  const ry = (CAR.w / 2) * Math.abs(Math.sin(p.a)) + (CAR.h / 2) * Math.abs(Math.cos(p.a));
+  const x = clamp(p.x, left + rx, right - rx);
+  const y = clamp(p.y, top + ry, bottom - ry);
+  if (x !== p.x) p.vx = Math.abs(p.vx) * EDGE_BOUNCE * Math.sign(x - p.x);
+  if (y !== p.y) p.vy = Math.abs(p.vy) * EDGE_BOUNCE * Math.sign(y - p.y);
+  if (x !== p.x || y !== p.y) p.tracks.fill(null);
+  p.x = x;
+  p.y = y;
 }
 
 /** A car at the edge of a lane, heading across; null if something is in the way of its entry. */
@@ -336,18 +389,50 @@ export function spawnCrossing(world: World, others: readonly Pose[], rng: Rng): 
   const lane = world.lanes[index]!;
   // Neighbouring aisles run opposite ways, so cars never meet head on.
   const dir = index % 2 ? -1 : 1;
-  const x = dir > 0 ? -OFF : world.w + OFF;
+  const { left, right } = edges(world);
+  const x = dir > 0 ? left - OFF : right + OFF;
   const cruise = between(TRAFFIC.speed, rng());
   // Anything but the default silver, so that crossing cars stand out from the parked ones.
-  const paint = PAINTS[1 + Math.floor(rng() * (PAINTS.length - 1))]!.id;
+  const paint = [PAINTS[1 + Math.floor(rng() * (PAINTS.length - 1))]!.id];
   if (others.some((o) => Math.abs(o.x - x) < 260 && Math.abs(o.y - lane) < 80)) return null;
-  return { x, y: lane, a: (dir * Math.PI) / 2, vx: dir * cruise, vy: 0, r: 0, paint, dir, lane, cruise, away: 0 };
+  return { x, y: lane, a: (dir * Math.PI) / 2, vx: dir * cruise, vy: 0, r: 0, paint, dir, lane, cruise, away: 0, fade: 1 };
+}
+
+/** Which lane a car parked at `pose` pulls out onto, and how: nose first into the aisle it faces or backing into the one behind, whichever sends it toward the nearer edge. */
+export function exitPlan(pose: Pose, world: World): { lane: number; dir: 1 | -1; gear: 1 | -1 } | null {
+  if (Math.abs(Math.sin(pose.a)) > 0.01) return null;
+  const { left, right } = edges(world);
+  let best: { lane: number; dir: 1 | -1; gear: 1 | -1; far: number } | null = null;
+  for (const gear of [1, -1] as const) {
+    const side = -Math.cos(pose.a) * gear;
+    const lane = world.lanes.find((y) => (y - pose.y) * side > 90 && (y - pose.y) * side < 200);
+    if (lane === undefined) continue;
+    const dir = world.lanes.indexOf(lane) % 2 ? -1 : 1;
+    const far = dir > 0 ? right - pose.x : pose.x - left;
+    if (!best || far < best.far) best = { lane, dir, gear, far };
+  }
+  return best;
+}
+
+/** A parked car that starts up after `delay` seconds and pulls out; null if it has no lane to join. */
+export function leaver(car: Pose & { paint: Paints }, delay: number, world: World, rng: Rng): Crossing | null {
+  const plan = exitPlan(car, world);
+  if (!plan) return null;
+  const { lane, dir, gear } = plan;
+  return {
+    x: car.x, y: car.y, a: car.a, vx: 0, vy: 0, r: 0, paint: car.paint,
+    dir, lane, cruise: between(LEAVE.speeds, rng()), away: 0, fade: 1,
+    leave: { delay, gear, go: false, bay: true, idle: 0 },
+  };
 }
 
 function substep(sim: Sim, keys: Keys, world: World) {
   sim.time += STEP;
   stepCar(sim.player, keys, STEP);
-  for (const c of sim.traffic) drive(c, sim.player, sim.traffic, STEP);
+  for (const c of sim.traffic) {
+    if (c.leave?.bay) pullOut(c, c.leave, [sim.player, ...sim.traffic], STEP);
+    else drive(c, sim.player, sim.traffic, STEP);
+  }
   settle(sim, world);
 }
 
@@ -359,16 +444,23 @@ export function stepSim(sim: Sim, keys: Keys, dt: number, world: World, rng: Rng
     substep(sim, keys, world);
   }
   leaveMarks(sim);
-  wrap(sim.player, world, sim.traffic);
+  fence(sim.player, world);
 
   sim.wait -= dt;
   if (sim.wait <= 0) {
     sim.wait = between(TRAFFIC.wait, rng());
-    const car = sim.traffic.length < TRAFFIC.max ? spawnCrossing(world, [sim.player, ...sim.traffic], rng) : null;
+    const car = sim.traffic.filter((c) => !c.leave).length < TRAFFIC.max ? spawnCrossing(world, [sim.player, ...sim.traffic], rng) : null;
     if (car) sim.traffic.push(car);
   }
-  // A car out of sight for a moment is gone, including one knocked off before it ever entered.
-  for (const c of sim.traffic) c.away = c.x > -OFF && c.x < world.w + OFF && c.y > -OFF && c.y < world.h + OFF ? 0 : c.away + dt;
-  sim.traffic = sim.traffic.filter((c) => c.away < TRAFFIC.linger);
+  const { left, top, right, bottom } = edges(world);
+  for (const c of sim.traffic) {
+    // A car out of sight for a moment is gone, including one knocked off before it ever entered.
+    c.away = c.x > left - OFF && c.x < right + OFF && c.y > top - OFF && c.y < bottom + OFF ? 0 : c.away + dt;
+    if (c.leave && c.leave.delay <= 0) {
+      c.leave.idle = Math.hypot(c.vx, c.vy) < 12 ? c.leave.idle + dt : c.fade < 1 ? c.leave.idle : 0;
+      if (c.leave.idle > (c.leave.go ? LEAVE.patience : LEAVE.wait)) c.fade = Math.max(0, c.fade - dt / LEAVE.fade);
+    }
+  }
+  sim.traffic = sim.traffic.filter((c) => c.away < TRAFFIC.linger && c.fade > 0);
 }
 

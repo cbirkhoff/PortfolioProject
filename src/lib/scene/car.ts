@@ -19,6 +19,7 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { createPaintMaterial } from './paint-shader';
 
 export const PARTS = ['paint', 'glass', 'tyre', 'rim', 'lamp', 'tail'] as const;
 export type PartName = (typeof PARTS)[number];
@@ -167,8 +168,7 @@ export function createCarParts(): CarParts {
   return {
     paint: {
       geometry: merged([body.paint, cabin.paint, ...mirrors]),
-      // White, so that the colour each instance carries is the paint.
-      material: new MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.85, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.12 }),
+      material: createPaintMaterial(),
     },
     glass: {
       geometry: merged([cabin.glass]),

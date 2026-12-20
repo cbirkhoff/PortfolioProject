@@ -39,7 +39,7 @@ describe('leaving the home bay', () => {
     let out = 0;
     for (let t = 1; t <= trials; t++) {
       const rng = seeded(t);
-      const sim = newSim(restPose(home), null, rng);
+      const sim = newSim(restPose(home), [], rng);
       for (let i = 0; i < 40 && !escaped(sim); i++) {
         const keys = { ...noKeys(), ...MOVES[Math.floor(rng() * MOVES.length)] };
         for (let n = 15 + Math.floor(rng() * 20); n > 0; n--) stepSim(sim, keys, FRAME, world, rng);

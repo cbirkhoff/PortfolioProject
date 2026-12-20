@@ -23,3 +23,19 @@ export function tone(hex: string, k: number): string {
   const ch = (shift: number) => Math.min(255, Math.round(((n >> shift) & 255) * k));
   return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`;
 }
+
+/** A car carries up to this many paints, in the order they were added; none at all is the default silver. */
+export const MAX_PAINTS = PAINTS.length;
+export type Paints = readonly PaintId[];
+
+/** Valid, distinct paints from whatever was stored: a list, or the single id older saves kept. */
+export function parsePaints(v: unknown): PaintId[] {
+  const list = Array.isArray(v) ? v : [v];
+  return [...new Set(list.filter(isPaintId))].slice(0, MAX_PAINTS);
+}
+
+/** `paints` without `id` if it has it, else with it added, unless it is full. */
+export function togglePaint(paints: Paints, id: PaintId): PaintId[] {
+  if (paints.includes(id)) return paints.filter((p) => p !== id);
+  return paints.length < MAX_PAINTS ? [...paints, id] : [...paints];
+}
