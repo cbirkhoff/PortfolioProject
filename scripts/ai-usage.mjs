@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Summarizes Claude Code transcripts into one JSON file per session (ai-usage/sessions).
+// Summarizes Claude Code transcripts into one JSON file per session (ai-usage/sessions)
+// and keeps the totals table in README.md current.
 // Only counts and timings are written: no prompts, responses, paths or model names.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -197,6 +198,60 @@ export function projectTranscripts(projectDir) {
     );
 }
 
+// Same formats as src/lib/ai-usage.ts, repeated so this script stays dependency-free.
+const number = new Intl.NumberFormat('en-US');
+const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const hours = (minutes) => (minutes < 60 ? `${Math.round(minutes)} min` : `${(minutes / 60).toFixed(1)} h`);
+
+const tokenCounts = ({ tokens }) => [...Object.values(tokens.main), ...Object.values(tokens.subagents)];
+
+/** Pure: the README totals table for a list of ledger entries. */
+export function renderUsageBlock(entries) {
+  const sum = (pick) => entries.reduce((total, entry) => total + pick(entry), 0);
+  const tokens = sum((e) => tokenCounts(e).reduce((a, b) => a + b, 0));
+  const unpriced = sum((e) => e.unpricedRequests ?? 0);
+  // A $0 session with unpriced requests has an unknown cost, not a free one.
+  const costs = entries.filter((e) => Number.isFinite(e.costUSD) && !(e.costUSD === 0 && e.unpricedRequests > 0)).map((e) => e.costUSD);
+  const cost = costs.length ? money.format(costs.reduce((a, b) => a + b, 0)) : 'n/a';
+  const table = [
+    '| Sessions | Active time | Tokens | Est. cost |',
+    '| ---: | ---: | ---: | ---: |',
+    `| ${entries.length} | ${hours(sum((e) => e.activeMinutes))} | ${compact.format(tokens)} | ${cost}${unpriced ? '\\*' : ''} |`,
+  ];
+  if (unpriced) table.push('', `\\* Excludes requests with no known price (${number.format(unpriced)}).`);
+  return table.join('\n');
+}
+
+function readLedger(dir) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.json'))
+    .flatMap((f) => {
+      try {
+        const entry = JSON.parse(readFileSync(join(dir, f), 'utf8'));
+        const counts = [entry.activeMinutes, entry.unpricedRequests ?? 0, ...tokenCounts(entry)];
+        return counts.every(Number.isFinite) ? [entry] : [];
+      } catch {
+        return [];
+      }
+    });
+}
+
+/** Rewrites the text between the README's usage markers, if it has them. Returns true when it wrote. */
+export function updateReadme(readme, ledgerDir) {
+  if (!existsSync(readme)) return false;
+  const text = readFileSync(readme, 'utf8');
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  // Anchored to line starts so that prose mentioning the markers is left alone.
+  const next = text.replace(/^(<!-- ai-usage:start -->)$[\s\S]*?^(<!-- ai-usage:end -->)$/m, (_, start, end) =>
+    [start, ...renderUsageBlock(readLedger(ledgerDir)).split('\n'), end].join(eol),
+  );
+  if (next === text) return false;
+  writeFileSync(readme, next);
+  return true;
+}
+
 const readStdin = () => {
   try {
     return readFileSync(0, 'utf8');
@@ -211,11 +266,13 @@ function main() {
   const defaultDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
   const projectDir = resolve(args.includes('--project-dir') ? flag('--project-dir') : defaultDir);
   const outDir = join(defaultDir, 'ai-usage', 'sessions');
+  const readme = join(defaultDir, 'README.md');
   const pricing = loadPricing();
 
   if (args.includes('--all')) {
     const files = projectTranscripts(projectDir);
     const written = files.filter((f) => updateSession(f, projectDir, outDir, pricing)).length;
+    updateReadme(readme, outDir);
     console.log(`ai-usage: ${files.length} transcripts scanned, ${written} sessions written`);
     return;
   }
@@ -228,6 +285,7 @@ function main() {
   try {
     const { transcript_path: transcript } = JSON.parse(readStdin() || '{}');
     if (transcript && existsSync(transcript)) updateSession(transcript, projectDir, outDir, pricing);
+    updateReadme(readme, outDir);
   } catch (error) {
     console.error(`ai-usage: skipped (${error.message})`);
   }
