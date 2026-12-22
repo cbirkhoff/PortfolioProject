@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { encodeProjectDir, parseJsonl, summarizeSession } from './ai-usage.mjs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { encodeProjectDir, parseJsonl, renderUsageBlock, summarizeSession, updateReadme } from './ai-usage.mjs';
 
 const at = (minutes) => new Date(Date.UTC(2026, 0, 1, 12, minutes)).toISOString();
 
@@ -170,6 +173,84 @@ describe('cost estimate', () => {
   it('leaks no model ids into the entry', () => {
     const json = JSON.stringify(cost([priced('m1', 'model-a', usage(M, 0)), priced('m2', 'model-z', usage(1, 1))]));
     for (const id of ['model-a', 'model-b', 'model-z']) expect(json).not.toContain(id);
+  });
+});
+
+const usageTotals = (n) => ({ input: n, output: n, cacheRead: n, cacheWrite: n });
+const entry = (extra) => ({
+  activeMinutes: 30,
+  tokens: { main: usageTotals(1000), subagents: usageTotals(500) },
+  costUSD: 1.5,
+  unpricedRequests: 0,
+  ...extra,
+});
+const row = (entries) => renderUsageBlock(entries).split('\n')[2];
+
+describe('renderUsageBlock', () => {
+  it('totals every session', () => {
+    expect(row([entry(), entry({ activeMinutes: 60, costUSD: 43.49 })])).toBe('| 2 | 1.5 h | 12K | $44.99 |');
+    expect(row([entry()])).toBe('| 1 | 30 min | 6K | $1.50 |');
+  });
+
+  it('footnotes unpriced requests and accepts entries without the count', () => {
+    const block = renderUsageBlock([entry({ unpricedRequests: 1234 }), entry({ unpricedRequests: undefined })]);
+    expect(block).toContain('| $3.00\\* |');
+    expect(block).toContain('\n\n\\* Excludes requests with no known price (1,234).');
+    expect(renderUsageBlock([entry()])).not.toContain('*');
+  });
+
+  it('shows n/a when no session has a known cost', () => {
+    expect(row([entry({ costUSD: null }), entry({ costUSD: undefined }), entry({ costUSD: 0, unpricedRequests: 2 })])).toContain('| n/a\\* |');
+  });
+});
+
+describe('updateReadme', () => {
+  let dir, readme, ledger;
+  const before = '# Title\n\nMention of `<!-- ai-usage:start -->`.\n\n';
+  const markers = '<!-- ai-usage:start -->\nstale\n<!-- ai-usage:end -->';
+  const after = '\n\nAfter.\n';
+  const update = (text) => {
+    writeFileSync(readme, text);
+    updateReadme(readme, ledger);
+    return readFileSync(readme, 'utf8');
+  };
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'ai-usage-'));
+    readme = join(dir, 'README.md');
+    ledger = join(dir, 'sessions');
+    mkdirSync(ledger);
+    writeFileSync(join(ledger, 'a.json'), JSON.stringify(entry({ costUSD: 44.99 })));
+    writeFileSync(join(ledger, 'broken.json'), '<<<<<<< HEAD');
+    writeFileSync(join(ledger, 'misshapen.json'), JSON.stringify(entry({ tokens: { main: { input: 'x' }, subagents: {} } })));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it('replaces only the marked block, keeping dollar amounts intact and skipping bad ledger files', () => {
+    const block = renderUsageBlock([entry({ costUSD: 44.99 })]);
+    expect(block).toContain('$44.99');
+    expect(update(before + markers + after)).toBe(`${before}<!-- ai-usage:start -->\n${block}\n<!-- ai-usage:end -->${after}`);
+  });
+
+  it('preserves CRLF line endings', () => {
+    const text = update((before + markers + after).replaceAll('\n', '\r\n'));
+    expect(text).toContain('| 1 |');
+    expect(text.replaceAll('\r\n', '')).not.toContain('\n');
+  });
+
+  it('writes only when the content changes', () => {
+    update(before + markers + after);
+    expect(updateReadme(readme, ledger)).toBe(false);
+  });
+
+  it('ignores a marker that shares its line with prose', () => {
+    const prose = '<!-- ai-usage:start --> opens the block.\nKeep.\n';
+    expect(update(prose + markers)).toContain(prose);
+  });
+
+  it('does nothing without a README or markers', () => {
+    expect(updateReadme(readme, ledger)).toBe(false);
+    expect(update(before)).toBe(before);
   });
 });
 

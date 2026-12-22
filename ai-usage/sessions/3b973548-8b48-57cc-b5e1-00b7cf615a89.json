@@ -1,43 +1,45 @@
 {
   "schema": 2,
   "sessionId": "3b973548-8b48-57cc-b5e1-00b7cf615a89",
-  "startedAt": "2026-12-22T02:31:35.702Z",
-  "endedAt": "2026-12-22T02:47:48.248Z",
-  "wallMinutes": 16.2,
-  "activeMinutes": 4.3,
+  "startedAt": "2026-12-22T02:31:35.664Z",
+  "endedAt": "2026-12-22T03:37:48.661Z",
+  "wallMinutes": 66.2,
+  "activeMinutes": 9.1,
   "entrypoint": "remote_desktop",
   "claudeCodeVersion": "2.1.354",
   "branches": [
     "claude/epic-mccarthy-4w084y"
   ],
-  "prompts": 1,
-  "requests": 11,
+  "prompts": 2,
+  "requests": 29,
   "tokens": {
     "main": {
-      "input": 20,
-      "output": 5540,
-      "cacheRead": 1096713,
-      "cacheWrite": 74079
+      "input": 34,
+      "output": 12194,
+      "cacheRead": 2251488,
+      "cacheWrite": 106175
     },
     "subagents": {
-      "input": 0,
-      "output": 0,
-      "cacheRead": 0,
-      "cacheWrite": 0
+      "input": 20,
+      "output": 18112,
+      "cacheRead": 679179,
+      "cacheWrite": 197444
     }
   },
-  "subagents": 0,
+  "subagents": 2,
   "toolCalls": {
-    "AskUserQuestion": 1,
-    "Bash": 8,
+    "Agent": 2,
+    "AskUserQuestion": 2,
+    "Bash": 22,
     "MCP": 5,
     "Read": 1,
-    "WrapUp": 1
+    "SubagentHandback": 2,
+    "WrapUp": 2
   },
   "costUSD": 0,
   "costSource": "tokens",
   "pricingAsOf": "2026-11-03",
-  "unpricedRequests": 10,
+  "unpricedRequests": 28,
   "linesAdded": 0,
   "linesRemoved": 0
 }
