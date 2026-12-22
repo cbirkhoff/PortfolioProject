@@ -32,9 +32,7 @@ Claude Code usage for this repository is committed as a ledger (`ai-usage/sessio
 <!-- ai-usage:start -->
 | Sessions | Active time | Tokens | Est. cost |
 | ---: | ---: | ---: | ---: |
-| 2 | 3.9 h | 129.8M | $44.99\* |
-
-\* Excludes requests with no known price (35).
+| 2 | 3.9 h | 130.8M | $49.68 |
 <!-- ai-usage:end -->
 
 - **Captured:** per session, start/end time, wall and active minutes (gaps over five minutes are ignored), prompt and request counts, tokens split into the main session and its subagents (input, output, cache reads, cache writes), tool-call counts by tool name (all MCP connector tools folded into one `MCP` count, so connected services stay private), an estimated cost (see below) and Claude Code's own lines-changed totals.
